@@ -1,8 +1,8 @@
-# whytest
+# raison
 
-Every test needs a reason to exist.
+Every test needs a reason to exist. The name comes from "raison d'être".
 
-> Working name. No tool code yet: a trial on rulepack decides whether this gets built.
+> No tool code yet: a trial on rulepack decides whether this gets built.
 
 ## Goal
 
