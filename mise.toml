@@ -7,7 +7,6 @@ cargo-deny = "0.22.3"
 # Use pipx (uv tool) instead of the pre-commit.pyz zipapp, which bundles an older nodeenv on Linux.
 "pipx:pre-commit" = "4.7.0"
 "pipx:rulepack" = "0.57.0"
-# The versioning job in CI runs this to release from main.
 "pipx:python-semantic-release" = "10.7.0"
 
 [settings]
@@ -58,7 +57,6 @@ run = "cargo deny check"
 [tasks.duplication]
 description = "Fail when more than 3% of the Rust or Python source lines are duplicated"
 run = [
-  # Add --fail-on-empty to both once the sources grow past jscpd's 50-token minimum.
   "npx --yes jscpd@5.4.3 --format rust --threshold 3 crates",
   "npx --yes jscpd@5.4.3 --format python --threshold 3 crates/raison-lang-python/runtime/raison",
 ]

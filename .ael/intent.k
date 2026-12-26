@@ -1,8 +1,6 @@
 import ael
 import ael.ref
 
-# What docs/spec.md promises. Bindings and test gaps live in core/core.k.
-
 ael.Requirement("reason_for_each_test") {
     title = "A reason for each test"
     statement = "A contributor learns whether each new test catches a small bug that no other test does."

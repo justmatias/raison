@@ -8,5 +8,4 @@ ael = { path = ".gen/ael" }
 packs = { path = ".gen/packs" }
 
 [ael]
-# Repository-relative globs excluded from source indexing.
 ignore = []

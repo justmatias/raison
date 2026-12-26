@@ -12,7 +12,6 @@ dev = [
     "pytest>=9",
     "pytest-cov>=7",
 ]
-# The security job runs this exact version; Dependabot proposes bumps.
 audit = ["pip-audit==2.10.1"]
 
 [build-system]
@@ -28,10 +27,6 @@ known_first_party = ["raison"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
-##################################
-# ruff configuration             #
-##################################
-
 [tool.ruff]
 line-length = 88
 preview = true
@@ -41,10 +36,6 @@ format.indent-style = "space"
 format.quote-style = "double"
 format.line-ending = "auto"
 format.skip-magic-trailing-comma = false
-
-##################################
-# pylint configuration           #
-##################################
 
 [tool.pylint]
 source-roots = ["crates/raison-lang-python/runtime"]
@@ -74,10 +65,6 @@ load-plugins = [
   "pylint.extensions.set_membership",
 ]
 
-##################################
-# mypy configuration             #
-##################################
-
 [tool.mypy]
 mypy_path = "crates/raison-lang-python/runtime"
 explicit_package_bases = true
@@ -97,10 +84,6 @@ disallow_any_generics = true
 module = ["tests.*"]
 warn_return_any = false
 disallow_any_explicit = false
-
-##################################
-# coverage configuration         #
-##################################
 
 [tool.coverage.run]
 source_pkgs = ["raison"]

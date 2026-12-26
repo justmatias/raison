@@ -1,5 +1,3 @@
-# Lint code with mstack's shared ast-grep checks, pinned in rulepack.lock.
-# Run `rulepack packs upgrade` to move the pin.
 packs = ["mstack/*"]
 
 [sources.mstack]
