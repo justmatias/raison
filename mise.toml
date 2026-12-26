@@ -36,6 +36,6 @@ run = "cargo deny check"
 description = "Fail when more than 3% of the Rust or Python source lines are duplicated"
 run = [
   "npx --yes jscpd@5.4.3 --format rust --threshold 3 --fail-on-empty src",
-  # Add --fail-on-empty once adapters/python/raison_adapter/ grows past jscpd's 50-token minimum.
-  "npx --yes jscpd@5.4.3 --format python --threshold 3 adapters/python/raison_adapter",
+  # Add --fail-on-empty once adapters/python/raison/ grows past jscpd's 50-token minimum.
+  "npx --yes jscpd@5.4.3 --format python --threshold 3 adapters/python/raison",
 ]

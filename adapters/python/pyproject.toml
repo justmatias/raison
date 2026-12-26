@@ -1,5 +1,5 @@
 [project]
-name = "raison-adapter"
+name = "raison-python"
 version = "0.1.0"
 description = "Python runtime and pytest adapter for raison."
 license = "MIT"
@@ -20,10 +20,10 @@ requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["raison_adapter"]
+packages = ["raison"]
 
 [tool.deptry]
-known_first_party = ["raison_adapter"]
+known_first_party = ["raison"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -102,7 +102,7 @@ disallow_any_explicit = false
 ##################################
 
 [tool.coverage.run]
-source_pkgs = ["raison_adapter"]
+source_pkgs = ["raison"]
 branch = true
 
 [tool.coverage.report]

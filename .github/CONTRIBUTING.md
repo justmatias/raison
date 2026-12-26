@@ -37,7 +37,7 @@ Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check c
    mise run lint         # every pre-commit hook on every file (Rust, Python, workflows, secrets)
    mise run test         # Rust tests and Python adapter tests (100% coverage minimum)
    mise run deny         # cargo-deny advisories, licenses, bans and sources
-   mise run duplication  # fails when >3% of src/ or adapters/python/raison_adapter/ is duplicated
+   mise run duplication  # fails when >3% of src/ or adapters/python/raison/ is duplicated
    ```
 
 4. Open the pull request and fill in the template.
@@ -46,7 +46,7 @@ Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check c
 
 - **Rust:** `cargo fmt --all -- --check`, `cargo clippy --all-targets --all-features -- -D warnings` (strict pedantic lints, no `unsafe`, no `unwrap()`/`expect()`), `cargo test --all-targets`, and `cargo deny check`.
 - **Python adapter (`adapters/python/`):** `ruff` (cyclomatic complexity <= 10, Refurb, bugbear, print ban), `mypy` strict, `pylint`, `bandit`, `unref`, `deptry`, `pytest` with 100% branch coverage, and `pip-audit`.
-- **Repo-wide rules & duplication:** `rulepack lint` (`.rulepack.toml` / `rulepack.lock` at the root, scanning all supported languages) and `jscpd` (3% duplication threshold on `src/` and `adapters/python/raison_adapter/`).
+- **Repo-wide rules & duplication:** `rulepack lint` (`.rulepack.toml` / `rulepack.lock` at the root, scanning all supported languages) and `jscpd` (3% duplication threshold on `src/` and `adapters/python/raison/`).
 - **Workflows & repo hygiene:** `actionlint`, `zizmor`, `hookpin`, `gitleaks`, and `validate-pyproject`.
 
 ## Commits and pull request titles
