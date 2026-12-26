@@ -2,9 +2,6 @@ import ael
 import ael.impl
 import ael.ref
 
-# The core's seams and invariant, and the promises no test proves yet. Replace a
-# Gap with `verified_by` in the pull request that adds its test.
-
 ael.Interface("language") {
     title = "Static language seam"
     mechanism = "plugin"

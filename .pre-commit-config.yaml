@@ -41,7 +41,6 @@ repos:
         args: ['--fix']
       - id: ruff-format
 
-  # Reports Python definitions nothing uses across the whole project.
   - repo: https://github.com/Apakottur/unref-pre-commit
     rev: v0.8.0
     hooks:

@@ -217,7 +217,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
-      # Installs semantic-release, and the cargo and uv that build_command runs.
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - name: Release with semantic-release

@@ -1,8 +1,6 @@
-# Rust
 /target/
 **/*.rs.bk
 
-# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -16,6 +14,5 @@ __pycache__/
 build/
 dist/
 
-# Local agent settings
 .claude/settings.local.json
 .engram/

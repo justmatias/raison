@@ -155,8 +155,6 @@ ael.Component("cli") {
     ]
 }
 
-# External dependencies
-
 ael.Component("tree_sitter") {
     title = "Tree-sitter parsers"
     statement = "Parses target-language source into syntax trees for a language crate."
