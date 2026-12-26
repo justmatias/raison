@@ -81,6 +81,7 @@ load-plugins = [
 [tool.mypy]
 mypy_path = "crates/raison-lang-python/runtime"
 explicit_package_bases = true
+strict = true
 disallow_untyped_defs = true
 show_error_codes = true
 no_implicit_optional = true
