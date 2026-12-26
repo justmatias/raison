@@ -68,7 +68,7 @@ does the pre-commit hook. After reviewing the change, run
 - **Rust workspace:** `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` (strict pedantic lints, no `unsafe`, no `unwrap()`/`expect()`), `cargo test --workspace --all-targets`, and `cargo deny check`.
 - **Python runtime (`crates/raison-lang-python/runtime/`):** `ruff` (cyclomatic complexity <= 10, Refurb, bugbear, print ban), `mypy` strict, `pylint`, `bandit`, `unref`, `deptry`, `pytest` with 100% branch coverage, and `pip-audit`.
 - **Repo-wide rules & duplication:** `rulepack lint` (`.rulepack.toml` / `rulepack.lock` at the root, scanning all supported languages) and `jscpd` (3% duplication threshold on `crates/` and `crates/raison-lang-python/runtime/raison/`).
-- **Architecture spec:** on pull requests, `ael check --strict`, `ael vet` and `ael diff --fail-on-breaking` (listed in the job summary). A removed or loosened promise fails the last one, so an approved one merges only with a repository admin's ruleset bypass.
+- **Architecture spec:** on pull requests, `ael check --allow-spec-edit --strict --base <merge-base>`, `ael vet` and `ael diff --fail-on-breaking` (listed in the job summary). A removed or loosened promise fails the last one, so an approved one merges only with a repository admin's ruleset bypass.
 - **Workflows & repo hygiene:** `actionlint`, `zizmor`, `hookpin`, `gitleaks`, and `validate-pyproject`.
 
 ## Commits and pull request titles
