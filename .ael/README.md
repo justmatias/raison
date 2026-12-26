@@ -11,7 +11,7 @@ This specification models raison's Cargo workspace and Python runtime, and `ael 
 
 `ael check` does not catch these, so review does:
 
-1. **Manifest dependencies (every crate):** one declared in `Cargo.toml` or `pyproject.toml` but not imported.
+1. **Manifest dependencies (every crate):** one declared in `Cargo.toml` but not imported. `deptry` checks the Python runtime's `pyproject.toml`.
 2. **Hidden imports (every crate):** under `#[cfg(test)]`, through `extern crate` or `importlib`, or of a third-party package under `TYPE_CHECKING`.
 3. **Unlisted packages (`component.tree_sitter`):** a grammar that `system.k` does not name, until someone adds it.
 4. **Model calls (`constraint.no_llm`):** no LLM SDK or HTTP call is checked.

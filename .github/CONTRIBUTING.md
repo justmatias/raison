@@ -8,14 +8,14 @@ Thanks for helping. Bug reports, ideas and pull requests are all welcome.
 ## Set up
 
 You need Git and [mise](https://mise.jdx.dev/getting-started.html). `mise.toml`
-pins Python, `uv`, Node.js, `cargo-deny`, `pre-commit`, `rulepack` and `ael`, reads
+pins Python, `uv`, Node.js, `cargo-deny`, `pre-commit`, `rulepack`, `ael` and `python-semantic-release`, reads
 the Rust toolchain pin from `rust-toolchain.toml`, and defines the tasks below.
 
 ```bash
 git clone https://github.com/justmatias/raison
 cd raison
 mise trust                                                              # lets mise read the repository's mise.toml
-mise install                                                            # Rust, cargo-deny, Python, uv, Node.js, pre-commit, rulepack, ael
+mise install                                                            # Rust, cargo-deny, Python, uv, Node.js, pre-commit, rulepack, ael, python-semantic-release
 mise exec -- uv sync --directory crates/raison-lang-python/runtime      # creates the Python runtime .venv with dev dependencies
 mise exec -- pre-commit install                                         # installs the pre-commit and commit-msg hooks
 ```
@@ -35,7 +35,7 @@ Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check c
 
    ```bash
    mise run lint         # pre-commit hooks, cargo fmt/clippy, and deptry
-   mise run test         # Rust workspace tests and Python runtime tests (100% coverage minimum)
+   mise run test         # Rust and Python runtime tests (Python needs 100% coverage)
    mise run deny         # cargo-deny advisories, licenses, bans and sources
    mise run duplication  # fails when >3% of crates/ or Python runtime source is duplicated
    mise run ael          # ael check and ael vet against .ael/ (see Architecture spec)
@@ -65,15 +65,15 @@ does the pre-commit hook. After reviewing the change, run
 
 ## Static analysis in CI
 
-- **Rust workspace:** `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings` (strict pedantic lints, no `unsafe`, no `unwrap()`/`expect()`), `cargo test --workspace --all-targets`, and `cargo deny check`.
+- **Rust workspace:** `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` (strict pedantic lints, no `unsafe`, no `unwrap()`/`expect()`), `cargo test --workspace --all-targets`, and `cargo deny check`.
 - **Python runtime (`crates/raison-lang-python/runtime/`):** `ruff` (cyclomatic complexity <= 10, Refurb, bugbear, print ban), `mypy` strict, `pylint`, `bandit`, `unref`, `deptry`, `pytest` with 100% branch coverage, and `pip-audit`.
 - **Repo-wide rules & duplication:** `rulepack lint` (`.rulepack.toml` / `rulepack.lock` at the root, scanning all supported languages) and `jscpd` (3% duplication threshold on `crates/` and `crates/raison-lang-python/runtime/raison/`).
-- **Architecture spec:** on pull requests, `ael check --strict`, `ael vet` and `ael diff --fail-on-breaking` (listed in the job summary). A removed or loosened promise fails the last one, so an approved one merges only with a repository admin's ruleset bypass.
+- **Architecture spec:** on pull requests, `ael check --allow-spec-edit --strict --base <merge-base>`, `ael vet` and `ael diff --fail-on-breaking` (listed in the job summary). A removed or loosened promise fails the last one, so an approved one merges only with a repository admin's ruleset bypass.
 - **Workflows & repo hygiene:** `actionlint`, `zizmor`, `hookpin`, `gitleaks`, and `validate-pyproject`.
 
 ## Commits and pull request titles
 
-Commit subjects and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope)!: summary`, in the imperative mood, at most 72 characters, with no trailing period. The `commit-msg` hook runs [commitlint](https://commitlint.js.org/) with [`.commitlintrc.yaml`](../.commitlintrc.yaml) on each commit message, and the `PR title` workflow runs the same hook on the title.
+Commit subjects and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope)!: summary`, at most 72 characters, with no trailing period. Write the summary in the imperative mood; review checks this, the hooks do not. The `commit-msg` hook runs [commitlint](https://commitlint.js.org/) with [`.commitlintrc.yaml`](../.commitlintrc.yaml) on each commit message, and the `PR title` workflow runs the same hook on the title.
 
 ## Releases
 
