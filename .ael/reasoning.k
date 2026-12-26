@@ -44,7 +44,7 @@ ael.Decision("single_state_owner") {
     title = "One owner per state"
     statement = "Each piece of state has exactly one owning crate and module."
     rationale = "A reader can then find where a value comes from and what can change it."
-    governs = [ref.component(name) for name in ["config", "repo", "engine", "lang_python"]]
+    governs = [ref.component(name) for name in ["config", "repo", "engine", "lang_python", "verdicts", "report", "cli"]]
 }
 
 ael.Decision("two_runner_adapters") {
@@ -57,6 +57,6 @@ ael.Decision("two_runner_adapters") {
 ael.Decision("manifests_in_language_crates") {
     title = "Manifests stay with languages"
     statement = "A target language's runtime manifest and lockfile live in its crate, never at the repository root."
-    rationale = "The root then holds only the Cargo workspace and repo-wide tooling."
+    rationale = "The root then holds only the Cargo workspace and repo-wide tooling: mise.toml, .pre-commit-config.yaml, .rulepack.toml and rulepack.lock."
     governs = [ref.component("lang_crates")]
 }

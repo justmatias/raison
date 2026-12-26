@@ -8,7 +8,6 @@ Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup (`mise`), th
 
 ## Rules to know before you edit
 
-- **Architecture and invariants** live in [`.ael/`](.ael); see [Architecture spec](#architecture-spec-ael). `ael check` does not read `Cargo.toml`, so review checks manifest dependencies and the other gaps in [Enforcing isolation](ARCHITECTURE.md#enforcing-isolation).
 - **No shortcuts in Rust.** Workspace lints forbid `unsafe` and warn on `unwrap_used`, `expect_used`, `dbg_macro`, and `todo` (denied in CI via `-D warnings`). Propagate errors with structured error types; keep `expect()` out of library and CLI code.
 - **Do not hand-edit lockfiles.** Update `Cargo.lock` with `cargo`, `crates/raison-lang-python/runtime/uv.lock` with `uv lock --directory crates/raison-lang-python/runtime`, and `rulepack.lock` with `rulepack packs upgrade`.
 - **Keep docs in sync.** When setup, commands, flags, crate seams, or contributor workflows change, update `docs/spec.md`, `.ael/`, `ARCHITECTURE.md`, `.github/CONTRIBUTING.md`, or `AGENTS.md` in the same pull request.
@@ -16,7 +15,7 @@ Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup (`mise`), th
 
 ## Architecture spec (AEL)
 
-`.ael/` records the intent, module boundaries and decisions. [CONTRIBUTING.md](.github/CONTRIBUTING.md#architecture-spec) says how to update it.
+[`.ael/`](.ael) holds the architecture and invariants; [CONTRIBUTING.md](.github/CONTRIBUTING.md#architecture-spec) says how to update it. `ael check` does not read `Cargo.toml`, so review checks manifest dependencies and the other gaps in [Enforcing isolation](ARCHITECTURE.md#enforcing-isolation).
 
 - Before you edit a file, run `mise exec -- ael contract <file>`. After you edit, run `mise run ael`.
 

@@ -15,8 +15,6 @@ Today the repository holds only the empty `raison-core` crate and the empty Pyth
 
 ## Enforcing isolation
 
-The boundaries are the `forbids` entries in [`.ael/system.k`](.ael/system.k), checked against imports.
-
 Review, not `ael check`, catches:
 
 - a dependency declared in `Cargo.toml` or `pyproject.toml` but not imported;

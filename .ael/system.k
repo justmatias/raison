@@ -105,7 +105,6 @@ crates/raison-core/src/repo.rs. Owns the merge-base, the changed and deleted fil
 ael.Component("lang") {
     title = "Language interface"
     statement = "Defines the static Language interface and the break, test and notice types."
-    implements = [ref.interface("language")]
     description = "crates/raison-core/src/lang.rs"
     parent = ref.component("core")
 }
@@ -113,7 +112,6 @@ ael.Component("lang") {
 ael.Component("runner") {
     title = "Execution seam"
     statement = "Defines TestRunner, WorkerSession and the protocol types that language runtimes speak."
-    implements = [ref.interface("test_runner")]
     description = "crates/raison-core/src/runner.rs"
     parent = ref.component("core")
 }
@@ -174,7 +172,7 @@ ael.Interface("language") {
     statement = "Isolates grammars, break rewriting, test extraction, harness notices and scratch overlays behind one trait."
     mechanism = "plugin"
     description = """\
-raison_core::lang::Language:
+Trait raison_core::lang::Language, defined in crates/raison-core/src/lang.rs:
 id(&self) -> &'static str
 instrument_sources(&self, files: &[SourceFile]) -> Result<Vec<InstrumentedFile>, LangError>
 extract_tests(&self, files: &[SourceFile]) -> Result<Vec<TestDef>, LangError>
@@ -188,7 +186,7 @@ ael.Interface("test_runner") {
     statement = "Isolates target-runtime execution behind a language-agnostic protocol."
     mechanism = "plugin"
     description = """\
-raison_core::runner: TestRunner::validate_syntax, self_check, trace and spawn_worker;
+Defined in crates/raison-core/src/runner.rs. TestRunner::validate_syntax, self_check, trace and spawn_worker;
 WorkerSession::run(&mut self, request: &RunRequest) -> Result<RunResponse, RunnerError> and restart.
 """
 }
@@ -205,7 +203,7 @@ Adding one changes neither raison-core nor raison-cli:
 1. Implement raison_core::lang::Language and raison_core::runner::TestRunner in the new crate.
 2. Put any in-process test-runner hook and its manifest under its runtime/ directory.
 3. Register the crate behind a lang-<language> feature in crates/raison-langs/.
-4. Add its component here with this parent, which forbids sibling imports.
+4. Add its component to .ael/system.k with parent = ref.component("lang_crates"), which forbids sibling imports.
 """
     forbids = [
         ael.Forbid(ref.component("lang_crates")) {per = _isolated}
@@ -217,9 +215,10 @@ Adding one changes neither raison-core nor raison-cli:
 
 ael.Component("lang_python") {
     title = "Python language crate"
+    implements = [ref.interface("language"), ref.interface("test_runner")]
     statement = "Owns tree-sitter-python analysis, break rewriting, scratch environment setup and the Python adapter."
     description = """\
-crates/raison-lang-python/. src/lib.rs registers PythonLanguage and PythonAdapter, breaks.rs finds break sites and
+crates/raison-lang-python/. Planned layout: src/lib.rs registers PythonLanguage and PythonAdapter, breaks.rs finds break sites and
 writes inline switches, tests_ast.rs extracts normalized test-function ASTs, env.rs prepares the read-only .venv
 overlay and the conftest and pytest notices, and runner.rs spawns runtime/raison over JSON lines.
 """
@@ -231,8 +230,8 @@ ael.Component("python_runtime") {
     title = "Python runtime plugin"
     statement = "Runs inside the target interpreter: runtime hooks, syntax validation and protocol handling only."
     description = """\
-crates/raison-lang-python/runtime/raison/. _runtime.py holds the _rz(id) switch, the reach logger and cache clearing,
-plugin.py the pytest plugin (trace and persistent worker modes), protocol.py the IPC models matching
+crates/raison-lang-python/runtime/raison/. Planned layout: _runtime.py holds the _rz(id) switch, the reach logger and cache clearing,
+plugin.py the pytest plugin (trace and persistent worker modes, collecting callspec.params), protocol.py the IPC models matching
 raison_core::runner, and validate.py the compile() check. No scheduling, verdict logic or static test diffing.
 """
     parent = ref.component("lang_python")
@@ -249,7 +248,7 @@ ael.Component("langs") {
     title = "Language catalog"
     statement = "Registers the language crates that Cargo features enable."
     description = """\
-crates/raison-langs/. builtin_languages() wires the registry, and the default Cargo feature is lang-python.
+crates/raison-langs/. It depends only on raison-core and feature-gated language crates. builtin_languages() wires the registry, and the default Cargo feature is lang-python.
 """
     forbids = [
         ael.Forbid(ref.component("tree_sitter")) {per = _isolated}

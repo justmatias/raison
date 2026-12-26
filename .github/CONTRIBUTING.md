@@ -45,10 +45,7 @@ Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check c
 
 ## Architecture spec
 
-[`.ael/`](../.ael) records the intent, the module boundaries and
-the design decisions, for
-[AEL](https://github.com/0xff-ai/ael). `mise run lint`, the pre-commit hook and
-CI check the code against it.
+[`.ael/`](../.ael) is the [AEL](https://github.com/0xff-ai/ael) spec that [ARCHITECTURE.md](../ARCHITECTURE.md) points to. `mise run lint`, the pre-commit hook and CI check the code against it.
 
 ```bash
 mise exec -- ael contract crates/raison-core/src/lib.rs   # what applies to one file
