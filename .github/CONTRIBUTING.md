@@ -44,7 +44,7 @@ Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check c
 
 ## Static analysis in CI
 
-- **Rust workspace:** `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings` (strict pedantic lints, no `unsafe`, no `unwrap()`/`expect()`), `cargo test --workspace --all-targets` (including `crates/raison-langs/tests/architecture_guard.rs`), and `cargo deny check`.
+- **Rust workspace:** `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings` (strict pedantic lints, no `unsafe`, no `unwrap()`/`expect()`), `cargo test --workspace --all-targets`, and `cargo deny check`.
 - **Python runtime (`crates/raison-lang-python/runtime/`):** `ruff` (cyclomatic complexity <= 10, Refurb, bugbear, print ban), `mypy` strict, `pylint`, `bandit`, `unref`, `deptry`, `pytest` with 100% branch coverage, and `pip-audit`.
 - **Repo-wide rules & duplication:** `rulepack lint` (`.rulepack.toml` / `rulepack.lock` at the root, scanning all supported languages) and `jscpd` (3% duplication threshold on `crates/` and `crates/raison-lang-python/runtime/raison/`).
 - **Workflows & repo hygiene:** `actionlint`, `zizmor`, `hookpin`, `gitleaks`, and `validate-pyproject`.

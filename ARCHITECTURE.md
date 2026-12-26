@@ -14,6 +14,8 @@ For behavior, verdicts, and build order, see [docs/spec.md](docs/spec.md).
 
 ## Workspace structure
 
+This is the target layout. Today the repository holds only the empty `raison-core` crate and the empty Python `raison` package; every other piece arrives with the code that needs it.
+
 ```text
 .
 ├── Cargo.toml                         # Workspace root (shared versions + strict workspace lints)
@@ -88,7 +90,7 @@ For behavior, verdicts, and build order, see [docs/spec.md](docs/spec.md).
 
 ### Enforcing isolation
 
-Crate boundaries are enforced both at compile time by Cargo and by `crates/raison-langs/tests/architecture_guard.rs`:
+Cargo enforces crate boundaries at compile time, and `crates/raison-langs/tests/architecture_guard.rs`, added with that crate, checks these rules:
 - `raison-core` never depends on `tree-sitter-*`, `raison-lang-*`, or `raison-langs`.
 - `raison-lang-*` crates depend on `raison-core` and never depend on sibling `raison-lang-*` crates or `raison-langs`.
 - `raison-langs` depends only on `raison-core` and feature-gated `raison-lang-*` crates.
