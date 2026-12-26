@@ -1,4 +1,4 @@
-﻿# Architecture
+# Architecture
 
 This document defines the Cargo workspace structure, module ownership, interfaces, and seams for `raison`.
 
