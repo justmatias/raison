@@ -77,6 +77,45 @@ jobs:
       - name: Check code duplication
         run: mise run duplication
 
+  ael:
+    name: AEL check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AEL_NO_DAEMON: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A cache of its own: the other jobs' caches hold every mise tool.
+      - name: Install AEL
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: github:0xff-ai/ael
+          cache_key_prefix: mise-ael
+
+      - name: Check the code against .ael/
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          base=$(git merge-base "origin/$BASE_REF" HEAD)
+          echo "BASE_COMMIT=$base" >> "$GITHUB_ENV"
+          ael check --allow-spec-edit --strict --base "$base"
+
+      - name: Review ownership
+        run: ael vet
+
+      # Fails on a removed or loosened promise, which the check passes, and lists
+      # re-pins and new dependencies for review.
+      - name: Review the spec changes
+        if: ${{ !cancelled() && env.BASE_COMMIT != '' }}
+        # bash sets pipefail, so a crash in ael diff fails the step.
+        shell: bash
+        run: ael diff --fail-on-breaking --base "$BASE_COMMIT" HEAD | tee -a "$GITHUB_STEP_SUMMARY"
+
   rulepack:
     name: Rulepack lint
     runs-on: ubuntu-latest

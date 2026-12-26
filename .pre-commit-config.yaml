@@ -90,6 +90,17 @@ repos:
         additional_dependencies:
           - pytest==9.2.0
 
+  # Compares the whole repository with .ael/, so it takes no file names. mise
+  # supplies the pinned ael even in a shell that has not activated mise.
+  - repo: local
+    hooks:
+      - id: ael-check
+        name: ael check
+        entry: mise exec -- ael check --strict --no-daemon
+        language: system
+        pass_filenames: false
+        always_run: true
+
   - repo: https://github.com/justmatias/rulepack
     rev: v0.57.0
     hooks:

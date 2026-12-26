@@ -13,6 +13,6 @@
 <!-- The commands you ran and what they showed: a before and an after. -->
 
 - [ ] `mise run lint` and `mise run test` pass
-- [ ] `mise run deny` and `mise run duplication` pass
+- [ ] `mise run deny`, `mise run duplication` and `mise run ael` pass
 - [ ] Tests cover the new or fixed behavior
 - [ ] Docs and `docs/spec.md` stay in sync with any change to commands, flags or configuration
