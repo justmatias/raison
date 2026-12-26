@@ -635,7 +635,7 @@ wheels = [
 ]
 
 [[package]]
-name = "raison-python"
+name = "raison-python-runtime"
 version = "0.1.0"
 source = { editable = "." }
 

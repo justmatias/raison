@@ -1,21 +1,30 @@
-[package]
-name = "raison"
+[workspace]
+resolver = "2"
+members = [
+    "crates/raison-core",
+    "crates/raison-lang-python",
+    "crates/raison-langs",
+    "crates/raison-cli",
+]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.100.1"
-description = "Ask every test for its reason to exist."
 license = "MIT"
 repository = "https://github.com/justmatias/raison"
-readme = "README.md"
 
-[dependencies]
+[workspace.dependencies]
+raison-core = { version = "0.1.0", path = "crates/raison-core" }
+raison-lang-python = { version = "0.1.0", path = "crates/raison-lang-python" }
+raison-langs = { version = "0.1.0", path = "crates/raison-langs" }
 
-[lints.rust]
+[workspace.lints.rust]
 unsafe_code = "forbid"
 missing_debug_implementations = "warn"
 unreachable_pub = "warn"
 
-[lints.clippy]
+[workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 dbg_macro = "warn"

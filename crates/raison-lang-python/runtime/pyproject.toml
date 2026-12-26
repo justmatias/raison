@@ -1,7 +1,7 @@
 [project]
-name = "raison-python"
+name = "raison-python-runtime"
 version = "0.1.0"
-description = "Python runtime and pytest adapter for raison."
+description = "Python runtime and pytest hooks for raison."
 license = "MIT"
 requires-python = ">=3.12"
 dependencies = []
@@ -20,10 +20,10 @@ requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["raison"]
+packages = ["_raison"]
 
 [tool.deptry]
-known_first_party = ["raison"]
+known_first_party = ["_raison"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -47,13 +47,16 @@ format.skip-magic-trailing-comma = false
 ##################################
 
 [tool.pylint]
-source-roots = ["adapters/python"]
+source-roots = ["crates/raison-lang-python/runtime"]
 disable = [
   "missing-docstring",
   "missing-module-docstring",
   "missing-function-docstring",
   "too-few-public-methods",
   "consider-using-assignment-expr",
+  # _raison is intentionally leading-underscore so injecting it onto a target
+  # repository's sys.path does not collide with user packages.
+  "import-private-name",
   # pytest fixtures take other fixtures as same-named parameters.
   "redefined-outer-name",
 ]
@@ -79,7 +82,7 @@ load-plugins = [
 ##################################
 
 [tool.mypy]
-mypy_path = "adapters/python"
+mypy_path = "crates/raison-lang-python/runtime"
 explicit_package_bases = true
 disallow_untyped_defs = true
 show_error_codes = true
@@ -102,7 +105,7 @@ disallow_any_explicit = false
 ##################################
 
 [tool.coverage.run]
-source_pkgs = ["raison"]
+source_pkgs = ["_raison"]
 branch = true
 
 [tool.coverage.report]

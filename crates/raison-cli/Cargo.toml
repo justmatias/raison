@@ -1,0 +1,19 @@
+[package]
+name = "raison-cli"
+description = "Command-line interface for raison."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "raison"
+path = "src/main.rs"
+
+[dependencies]
+raison-core.workspace = true
+raison-langs.workspace = true
+
+[lints]
+workspace = true

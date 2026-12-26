@@ -3,5 +3,28 @@
 version = 4
 
 [[package]]
-name = "raison"
+name = "raison-cli"
 version = "0.1.0"
+dependencies = [
+ "raison-core",
+ "raison-langs",
+]
+
+[[package]]
+name = "raison-core"
+version = "0.1.0"
+
+[[package]]
+name = "raison-lang-python"
+version = "0.1.0"
+dependencies = [
+ "raison-core",
+]
+
+[[package]]
+name = "raison-langs"
+version = "0.1.0"
+dependencies = [
+ "raison-core",
+ "raison-lang-python",
+]

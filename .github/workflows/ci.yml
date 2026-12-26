@@ -37,9 +37,9 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Run clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
-      - name: Run Rust tests
+      - name: Run Rust workspace tests
         run: mise run test-rust
 
   lint:
@@ -133,7 +133,7 @@ jobs:
       - name: Setup environment
         uses: ./.github/actions/setup-env
 
-      - name: Run Python adapter tests
+      - name: Run Python runtime tests
         run: mise run test-python
 
   portability:
@@ -148,7 +148,7 @@ jobs:
       - name: Setup environment
         uses: ./.github/actions/setup-env
 
-      - name: Run Python adapter tests
+      - name: Run Python runtime tests
         run: mise run test-python --no-cov
 
   security:
@@ -166,10 +166,10 @@ jobs:
       - name: Run cargo-deny
         run: mise run deny
 
-      # Audit what adapters/python/uv.lock pins. `uvx pip-audit --local` would
-      # audit pip-audit's own isolated environment instead of the project's dependencies.
-      - name: Run pip-audit on the locked Python adapter dependencies
+      # Audit what crates/raison-lang-python/runtime/uv.lock pins.
+      # `uvx pip-audit --local` would audit pip-audit's own isolated environment.
+      - name: Run pip-audit on the locked Python runtime dependencies
         run: |
           requirements="$RUNNER_TEMP/requirements-audit.txt"
-          uv export --directory adapters/python --frozen --all-groups --no-emit-project --format requirements-txt -o "$requirements"
-          uv run --directory adapters/python --frozen --only-group audit pip-audit -r "$requirements" --disable-pip --require-hashes
+          uv export --directory crates/raison-lang-python/runtime --frozen --all-groups --no-emit-project --format requirements-txt -o "$requirements"
+          uv run --directory crates/raison-lang-python/runtime --frozen --only-group audit pip-audit -r "$requirements" --disable-pip --require-hashes
