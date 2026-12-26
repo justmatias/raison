@@ -217,11 +217,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
-      # build_command runs cargo and uv.
+      # Installs semantic-release, and the cargo and uv that build_command runs.
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - name: Release with semantic-release
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
           GIT_COMMIT_AUTHOR: "github-actions[bot] <github-actions[bot]@users.noreply.github.com>"
-        run: uv run --project crates/raison-lang-python/runtime --frozen --only-group release semantic-release --config releaserc.toml version
+        run: semantic-release --config releaserc.toml version
