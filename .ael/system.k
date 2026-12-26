@@ -2,64 +2,54 @@ import ael
 import ael.impl
 import ael.ref
 
-# Module seams from ARCHITECTURE.md. A component for code that does not exist
-# yet has no `owns`, because an empty glob fails the check. Its first file fails
-# as `bind/unowned-file`: bind it here, to the path its `description` names.
-# `forbids` checks imports only, not Cargo.toml, pyproject.toml or std paths.
+# A component for code that does not exist yet has no `owns`, because an empty
+# glob fails the check. Its first file fails as `bind/unowned-file`: bind it here.
 
-_no_llm = ael.Forbid(ref.component("llm_sdk")) {per = [ref.constraint("no_llm")]}
 _isolated = [ref.decision("cargo_crate_isolation")]
 _pure = [ref.decision("pure_decision_modules")]
 
-# Core crate and its modules
-
 ael.Component("core") {
     title = "Core"
-    statement = "The language-agnostic crate that schedules breaks, decides verdicts and reports them."
-    description = """\
-crates/raison-core/, with zero tree-sitter or language-crate dependencies.
-It owns only lib.rs; bind each new module to a child component.
-"""
+    statement = "Schedules breaks, decides verdicts and reports them without knowing any target language."
+    description = "crates/raison-core/"
     satisfies = [ref.requirement("reason_for_each_test")]
     preserves = [ref.invariant("user_tree_never_mutated")]
+    consumes = [ref.interface("language"), ref.interface("test_runner")]
     forbids = [
         ael.Forbid(ref.component("tree_sitter")) {per = _isolated}
         ael.Forbid(ref.component("lang_crates")) {per = _isolated}
         ael.Forbid(ref.component("langs")) {per = _isolated}
         ael.Forbid(ref.component("cli")) {per = _isolated}
-        _no_llm
     ]
 }
+
+impl.Bind(ref.component("core")) {owns = [impl.glob("crates/raison-core/src/lib.rs")]}
 
 ael.Component("config") {
     title = "Configuration"
     statement = "Parses raison.toml, compares it with the base branch and reports onboarding notices."
-    description = """\
-crates/raison-core/src/config.rs. Owns raison.toml, the base-config diff and, with the CLI, the flags.
-"""
+    description = "crates/raison-core/src/config.rs"
     parent = ref.component("core")
 }
 
 ael.Component("repo") {
     title = "Repository access"
     statement = "Reads Git state and makes the isolated scratch copies that each worker changes."
-    description = """\
-crates/raison-core/src/repo.rs. Owns the merge-base, the changed and deleted files and the per-worker scratch directories.
-"""
+    description = "crates/raison-core/src/repo.rs"
     parent = ref.component("core")
     preserves = [ref.invariant("user_tree_never_mutated")]
 }
 
 ael.Component("lang") {
     title = "Language interface"
-    statement = "Defines the static Language interface and the break, test and notice types."
+    statement = "Defines the static language seam and the break, test and notice types."
     description = "crates/raison-core/src/lang.rs"
     parent = ref.component("core")
 }
 
 ael.Component("runner") {
     title = "Execution seam"
-    statement = "Defines TestRunner, WorkerSession and the protocol types that language runtimes speak."
+    statement = "Defines the execution seam and the protocol types that language runtimes speak."
     description = "crates/raison-core/src/runner.rs"
     parent = ref.component("core")
 }
@@ -67,10 +57,7 @@ ael.Component("runner") {
 ael.Component("engine") {
     title = "Engine"
     statement = "Orchestrates check, trace and audit, and schedules the break search."
-    description = """\
-crates/raison-core/src/engine/mod.rs (check, trace and audit) and search.rs (break scheduler, witness reuse,
-parallel fan-out, three-way confirmation). Owns the break queue, witness cache, confirmation state, time-limit and break_events.
-"""
+    description = "crates/raison-core/src/engine/mod.rs and search.rs"
     parent = ref.component("core")
 }
 
@@ -88,9 +75,7 @@ ael.Component("diff") {
 ael.Component("verdicts") {
     title = "Verdicts"
     statement = "Resolves verdicts from recorded break results as a pure deterministic function."
-    description = """\
-crates/raison-core/src/engine/verdicts.rs, including replay_verdicts().
-"""
+    description = "crates/raison-core/src/engine/verdicts.rs"
     parent = ref.component("core")
     forbids = [
         ael.Forbid(ref.component("repo")) {per = _pure}
@@ -101,145 +86,89 @@ crates/raison-core/src/engine/verdicts.rs, including replay_verdicts().
 ael.Component("report") {
     title = "Report"
     statement = "Renders a report value as command-line text, without any I/O."
-    description = """\
-crates/raison-core/src/report.rs. Renders rollups, notices and the 5x speed hint.
-"""
+    description = "crates/raison-core/src/report.rs"
     parent = ref.component("core")
+    satisfies = [ref.requirement("actionable_report")]
     forbids = [
         ael.Forbid(ref.component("repo")) {per = _pure}
         ael.Forbid(ref.component("runner")) {per = _pure}
     ]
 }
 
-impl.Bind(ref.component("core")) {owns = [impl.glob("crates/raison-core/src/lib.rs")]}
-
-# Language crates. Every language crate is a child of `lang_crates`, which
-# forbids itself, so no child can import a sibling.
+# Every language crate is a child of `lang_crates`, which forbids itself, so no
+# child can import a sibling.
 
 ael.Component("lang_crates") {
     title = "Language crates"
     statement = "Groups the self-contained crates that each add one target language."
-    description = """\
-Each language is one crate, crates/raison-lang-<language>/, depending only on raison-core and tree-sitter-<language>.
-Adding one changes neither raison-core nor raison-cli:
-1. Implement raison_core::lang::Language and raison_core::runner::TestRunner in the new crate.
-2. Put any in-process test-runner hook and its manifest under its runtime/ directory.
-3. Register the crate behind a lang-<language> feature in crates/raison-langs/.
-4. Add its component to .ael/system.k with parent = ref.component("lang_crates"), which forbids sibling imports.
-"""
     forbids = [
         ael.Forbid(ref.component("lang_crates")) {per = _isolated}
         ael.Forbid(ref.component("langs")) {per = _isolated}
         ael.Forbid(ref.component("cli")) {per = _isolated}
-        _no_llm
     ]
 }
 
 ael.Component("lang_python") {
     title = "Python language crate"
-    implements = [ref.interface("language"), ref.interface("test_runner")]
-    statement = "Owns tree-sitter-python analysis, break rewriting, scratch environment setup and the Python adapter."
-    description = """\
-crates/raison-lang-python/. Planned layout: src/lib.rs registers PythonLanguage and PythonAdapter, breaks.rs finds break sites and
-writes inline switches, tests_ast.rs extracts normalized test-function ASTs, env.rs prepares the read-only .venv
-overlay and the conftest and pytest notices, and runner.rs spawns runtime/raison over JSON lines.
-"""
+    statement = "Finds and rewrites Python break sites, extracts tests and drives the runtime plugin."
+    description = "crates/raison-lang-python/"
     parent = ref.component("lang_crates")
+    implements = [ref.interface("language"), ref.interface("test_runner")]
     preserves = [ref.invariant("user_tree_never_mutated")]
+    uses = [ref.component("core"), ref.component("tree_sitter")]
 }
 
 ael.Component("python_runtime") {
     title = "Python runtime plugin"
-    statement = "Runs inside the target interpreter: runtime hooks, syntax validation and protocol handling only."
-    description = """\
-crates/raison-lang-python/runtime/raison/. Planned layout: _runtime.py holds the _rz(id) switch, the reach logger and cache clearing,
-plugin.py the pytest plugin (trace and persistent worker modes, collecting callspec.params), protocol.py the IPC models matching
-raison_core::runner, and validate.py the compile() check. No scheduling, verdict logic or static test diffing.
-"""
+    statement = "Runs inside the target interpreter to trace tests, switch breaks and validate rewritten files."
+    description = "crates/raison-lang-python/runtime/"
     parent = ref.component("lang_python")
     runtime = "pytest_plugin"
-    forbids = [ael.Forbid(ref.component("static_analysis")) {per = [ref.decision("thin_runtime")]}]
+    forbids = [
+        ael.Forbid(ref.component("tree_sitter")) {per = [ref.decision("thin_runtime")]}
+        ael.Forbid(ref.component("python_ast")) {per = [ref.decision("thin_runtime")]}
+    ]
 }
 
 impl.Bind(ref.component("lang_python")) {owns = [impl.glob("crates/raison-lang-python/**")]}
 impl.Bind(ref.component("python_runtime")) {owns = [impl.glob("crates/raison-lang-python/runtime/**")]}
 
-# Catalog and binary
-
 ael.Component("langs") {
     title = "Language catalog"
     statement = "Registers the language crates that Cargo features enable."
-    description = """\
-crates/raison-langs/. It depends only on raison-core and feature-gated language crates. builtin_languages() wires the registry, and the default Cargo feature is lang-python.
-"""
+    description = "crates/raison-langs/"
+    uses = [ref.component("core"), ref.component("lang_python")]
     forbids = [
         ael.Forbid(ref.component("tree_sitter")) {per = _isolated}
         ael.Forbid(ref.component("cli")) {per = _isolated}
-        _no_llm
     ]
 }
 
 ael.Component("cli") {
     title = "Command line"
     statement = "Parses arguments, maps errors to exit codes and calls the core."
-    description = """\
-crates/raison-cli/, the raison binary. It depends only on raison-core and raison-langs and maps errors to exit 0, 1 or 2.
-"""
+    description = "crates/raison-cli/"
+    uses = [ref.component("core"), ref.component("langs")]
     forbids = [
         ael.Forbid(ref.component("tree_sitter")) {per = _isolated}
         ael.Forbid(ref.component("lang_crates")) {per = _isolated}
-        _no_llm
     ]
 }
 
-# Third-party dependencies. AEL matches exact package names, so list each one.
+# External dependencies
 
 ael.Component("tree_sitter") {
-    title = "Tree-sitter"
-    statement = "Third-party parsers and grammars that only a language crate uses."
+    title = "Tree-sitter parsers"
+    statement = "Parses target-language source into syntax trees for a language crate."
     external = True
 }
 
-ael.Component("static_analysis") {
-    title = "Python static analysis"
-    statement = "Python parsing modules that the runtime plugin leaves to its Rust crate."
+impl.Bind(ref.component("tree_sitter")) {packages = ["tree_sitter", "tree_sitter_python"]}
+
+ael.Component("python_ast") {
+    title = "Python syntax trees"
+    statement = "Parses Python source into syntax trees from the standard library."
     external = True
 }
 
-ael.Component("llm_sdk") {
-    title = "LLM SDKs"
-    statement = "Language model client libraries, which no part of raison imports."
-    external = True
-}
-
-impl.Bind(ref.component("tree_sitter")) {
-    packages = [
-        "tree_sitter_go"
-        "tree_sitter_javascript"
-        "tree_sitter_language"
-        "tree_sitter_python"
-        "tree_sitter_rust"
-        "tree_sitter_typescript"
-    ]
-}
-
-impl.Bind(ref.component("static_analysis")) {packages = ["ast", "libcst", "tree_sitter", "tree_sitter_python"]}
-
-impl.Bind(ref.component("llm_sdk")) {
-    packages = [
-        "anthropic"
-        "async_openai"
-        "cohere"
-        "genai"
-        "google.genai"
-        "google.generativeai"
-        "langchain"
-        "langchain_rust"
-        "litellm"
-        "mistralai"
-        "ollama"
-        "ollama_rs"
-        "openai"
-        "rig"
-    ]
-}
+impl.Bind(ref.component("python_ast")) {packages = ["ast"]}

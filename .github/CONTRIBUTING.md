@@ -52,7 +52,7 @@ mise exec -- ael contract crates/raison-core/src/lib.rs   # what applies to one 
 mise run ael                                              # check the code, then review ownership
 ```
 
-Update `.ael/` in the same pull request as the code:
+Write it the way [AEL's own `.ael/`](https://github.com/0xff-ai/ael/tree/main/.ael) is written: short statements, only real dependencies, and no prose that code or a test can hold. Update it in the same pull request as the code:
 
 - **A new module or crate** fails as `bind/unowned-file`. In `.ael/system.k`, give its component an `impl.Bind` with `owns` for the path, adding the component first if there is none.
 - **A new test** that guards a claim goes in that claim's `verified_by`; narrow or delete the `impl.Gap` it closes. Then run `mise exec -- ael pin` and commit `.ael/ael.pins`.
