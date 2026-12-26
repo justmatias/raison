@@ -1,6 +1,6 @@
 # Agent guide for raison
 
-raison asks every test for its reason to exist: a small bug that this test catches and no other test does. The contributor rules live in [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md), the workspace layout lives in [ARCHITECTURE.md](ARCHITECTURE.md), and the design lives in [docs/spec.md](docs/spec.md); this file adds what an agent needs before it edits code.
+raison asks every test for its reason to exist: a small bug that this test catches and no other test does. The contributor rules live in [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md), the architecture lives in [`.ael/`](.ael) (see [ARCHITECTURE.md](ARCHITECTURE.md)), and the design lives in [docs/spec.md](docs/spec.md); this file adds what an agent needs before it edits code.
 
 ## Setup, checks and pull requests
 
@@ -8,16 +8,10 @@ Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup (`mise`), th
 
 ## Rules to know before you edit
 
-- **Workspace crate isolation.** Follow [ARCHITECTURE.md](ARCHITECTURE.md):
-  - `crates/raison-core/` stays completely language-agnostic (zero `tree-sitter-*`, `raison-lang-*`, or `raison-langs` dependencies).
-  - Each target language lives in its own `crates/raison-lang-<language>/` crate (starting with `crates/raison-lang-python/`) holding both its static `tree-sitter` logic and its thin `runtime/` plugin (`crates/raison-lang-python/runtime/raison/`). Sibling language crates never depend on each other.
-  - `crates/raison-langs/` is a thin feature-gated catalog registering enabled language crates; `crates/raison-cli/` never depends directly on `raison-lang-*` or `tree-sitter-*`.
-  - `ael check` fails on most imports that break these rules. It does not read `Cargo.toml`, so review checks manifest dependencies and the other gaps in [Enforcing isolation](ARCHITECTURE.md#enforcing-isolation).
-- **Keep target-language manifests inside their language crate.** Each target language's runtime plugin owns its own manifest and lockfile under `crates/raison-lang-<language>/runtime/` (for example `crates/raison-lang-python/runtime/pyproject.toml` and `uv.lock`). Only the Cargo workspace and repo-wide tooling (`mise.toml`, `.pre-commit-config.yaml`, `.rulepack.toml`, `rulepack.lock`) live at the repository root.
+- **Architecture and invariants** live in [`.ael/`](.ael); see [Architecture spec](#architecture-spec-ael). `ael check` does not read `Cargo.toml`, so review checks manifest dependencies and the other gaps in [Enforcing isolation](ARCHITECTURE.md#enforcing-isolation).
 - **No shortcuts in Rust.** Workspace lints forbid `unsafe` and warn on `unwrap_used`, `expect_used`, `dbg_macro`, and `todo` (denied in CI via `-D warnings`). Propagate errors with structured error types; keep `expect()` out of library and CLI code.
-- **Never mutate the target repository.** raison's core invariant is that breaks happen only in scratch copies; never write into a user's working tree.
 - **Do not hand-edit lockfiles.** Update `Cargo.lock` with `cargo`, `crates/raison-lang-python/runtime/uv.lock` with `uv lock --directory crates/raison-lang-python/runtime`, and `rulepack.lock` with `rulepack packs upgrade`.
-- **Keep docs in sync.** When setup, commands, flags, crate seams, or contributor workflows change, update `docs/spec.md`, `ARCHITECTURE.md`, `.github/CONTRIBUTING.md`, or `AGENTS.md` in the same pull request.
+- **Keep docs in sync.** When setup, commands, flags, crate seams, or contributor workflows change, update `docs/spec.md`, `.ael/`, `ARCHITECTURE.md`, `.github/CONTRIBUTING.md`, or `AGENTS.md` in the same pull request.
 - **No AI attribution.** Never add agent or model co-author trailers or generated-with footers to commits or pull requests.
 
 ## Architecture spec (AEL)

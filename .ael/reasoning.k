@@ -32,3 +32,31 @@ ael.Decision("inline_break_switching") {
         module_reload = "Purged modules leave `from x import y` references and caches running healthy code, which hides breaks and costs a reload each."
     }
 }
+
+ael.Decision("deep_modules") {
+    title = "Prefer deep modules"
+    statement = "Each module keeps a small interface over a deep implementation."
+    rationale = "Callers and tests exercise rich behavior without learning internals."
+    governs = [ref.component("core"), ref.component("lang_python")]
+}
+
+ael.Decision("single_state_owner") {
+    title = "One owner per state"
+    statement = "Each piece of state has exactly one owning crate and module."
+    rationale = "A reader can then find where a value comes from and what can change it."
+    governs = [ref.component(name) for name in ["config", "repo", "engine", "lang_python"]]
+}
+
+ael.Decision("two_runner_adapters") {
+    title = "Two runner adapters"
+    statement = "The execution seam has a Python adapter and an in-memory FakeRunner from day one."
+    rationale = "Search, witness reuse, timeouts and confirmation then run deterministically without Python."
+    governs = [ref.component("runner"), ref.component("engine")]
+}
+
+ael.Decision("manifests_in_language_crates") {
+    title = "Manifests stay with languages"
+    statement = "A target language's runtime manifest and lockfile live in its crate, never at the repository root."
+    rationale = "The root then holds only the Cargo workspace and repo-wide tooling."
+    governs = [ref.component("lang_crates")]
+}
