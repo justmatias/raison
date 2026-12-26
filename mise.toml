@@ -1,0 +1,54 @@
+[tools]
+python = "3.12"
+uv = "0.13.17"
+node = "24"
+cargo-deny = "0.22.3"
+# Use pipx (uv tool) instead of the pre-commit.pyz zipapp, which bundles an older nodeenv on Linux.
+"pipx:pre-commit" = "4.7.0"
+"pipx:rulepack" = "0.57.0"
+
+[settings]
+# Read the Rust toolchain pin from rust-toolchain.toml instead of duplicating it here.
+idiomatic_version_file_enable_tools = ["rust"]
+
+[tasks.lint-rust]
+description = "Check Rust formatting and clippy across the workspace"
+run = [
+  "cargo fmt --all -- --check",
+  "cargo clippy --workspace --all-targets --all-features -- -D warnings",
+]
+
+[tasks.deptry]
+description = "Check Python runtime imports against declared dependencies"
+dir = "crates/raison-lang-python/runtime"
+run = "uv run --locked deptry ."
+
+[tasks.lint]
+description = "Run pre-commit, Rust lints, and deptry"
+depends = ["lint-rust", "deptry"]
+run = "pre-commit run --all-files"
+
+[tasks.test-rust]
+description = "Run the Rust workspace test suite"
+run = "cargo test --workspace --all-targets"
+
+[tasks.test-python]
+description = "Run the Python runtime tests with coverage (100% minimum)"
+dir = "crates/raison-lang-python/runtime"
+run = "uv run pytest -q --cov --cov-report=term-missing:skip-covered"
+
+[tasks.test]
+description = "Run both Rust workspace and Python runtime test suites"
+depends = ["test-rust", "test-python"]
+
+[tasks.deny]
+description = "Check Rust advisories, licenses, bans and sources"
+run = "cargo deny check"
+
+[tasks.duplication]
+description = "Fail when more than 3% of the Rust or Python source lines are duplicated"
+run = [
+  # Add --fail-on-empty to both once the sources grow past jscpd's 50-token minimum.
+  "npx --yes jscpd@5.4.3 --format rust --threshold 3 crates",
+  "npx --yes jscpd@5.4.3 --format python --threshold 3 crates/raison-lang-python/runtime/raison",
+]
