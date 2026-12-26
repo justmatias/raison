@@ -35,7 +35,7 @@ Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check c
 
    ```bash
    mise run lint         # pre-commit hooks, cargo fmt/clippy, and deptry
-   mise run test         # Rust workspace tests and Python runtime tests (100% coverage minimum)
+   mise run test         # Rust and Python runtime tests (Python needs 100% coverage)
    mise run deny         # cargo-deny advisories, licenses, bans and sources
    mise run duplication  # fails when >3% of crates/ or Python runtime source is duplicated
    mise run ael          # ael check and ael vet against .ael/ (see Architecture spec)
