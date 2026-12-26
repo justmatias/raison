@@ -145,7 +145,7 @@ Lite judges only tests a PR adds, leaving edits to existing tests for `audit`. r
 - **New parametrize cases (judged):** for an existing test whose `parametrize` decorator changed, compare cases by their parameter values rather than node IDs (since positional IDs like `test[0]` shift on insertion) and judge only cases whose parameter values are new.
 - **Ignored in AST matching:** spacing, line breaks, comments, docstrings, quote style, trailing commas, and extra parentheses.
 - **Not detected in the first version:** a change in a fixture, module-level constant, or helper outside the test function that alters what a test does without touching the test function's AST — including adding cases to `@pytest.fixture(params=...)` in `conftest.py` or appending to a module-level `CASES` list passed to `@pytest.mark.parametrize("x", CASES)`. (Edits to `conftest.py` or pytest config in `pyproject.toml` are surfaced as a notice in the report.)
-- **Mechanics (Proposed):** the Python adapter parses each test file with Python's `ast` module, which already drops everything in the ignored list, and outputs one normalized dump per test and per parametrized case. Rust compares the dumps.
+- **Mechanics (Proposed):** the Rust language module parses each test file with `tree-sitter` to extract normalized test-function ASTs (dropping the ignored tokens above) and compare them between `base` and `head` without spawning Python. For existing tests whose `parametrize` decorator changed, the runtime adapter supplies collected parameter values (`callspec.params`) so Rust compares parameter values rather than positional node IDs.
 
 ## Breaks (Decided behavior, Proposed operator list)
 
@@ -267,10 +267,11 @@ It lets raison say when and why a test lost its purpose, and later lets lite war
 
 ## Shape (Decided)
 
-Start fresh, with no dependency on BeTell, test-reducer, or prune-tests, and no copied code. Rust is preferred and Python is the fallback.
+Start fresh, with no dependency on BeTell, test-reducer, or prune-tests, and no copied code. Rust is preferred and Python is the fallback. Keep a strict separation between the language-agnostic core, static language modules in Rust, and thin target-language runtime adapters (see [ARCHITECTURE.md](../ARCHITECTURE.md) for module layout, interfaces, and the future multi-crate workspace split):
 
-- **One Rust program (single crate to start):** Git diffs, comparing test dumps, break generation (`tree-sitter-python`) and writing the switchable source files, scratch copies, scheduling, verdict logic, and reports.
-- **A small Python adapter (pytest plugin + persistent worker):** outputs normalized `ast` dumps of tests, validates generated break syntax (`compile()`), collects and traces tests (split by `call` vs `setup`/`teardown`, with cache clearing), and runs chosen tests with the requested break switched on.
+- **Language-agnostic Rust core (single crate to start):** CLI, `raison.toml` config, git diffs, generic scratch copies, break scheduling, witness selection, verdict logic, reporting, and the seams connecting to languages (`Language` for static syntax and rewriting; `TestRunner` / `WorkerSession` for dynamic execution). Core modules never import `tree-sitter-*` or language-specific modules directly, enforced by `tests/architecture_guard.rs`.
+- **Rust language module (`src/lang/python/` to start):** owns all static language knowledge in Rust via `tree-sitter-python` — source/test discovery, normalized test-function AST extraction, break generation, inline-switch rewriting, test-harness edit notices (`conftest.py`, `[tool.pytest...]`), and Python-specific scratch environment prep (read-only `.venv` `.pth`/shim override). Keep this as a module inside the single crate until a second language arrives, when each language lifts cleanly into its own workspace crate (`crates/raison-lang-<language>`).
+- **Thin target-language runtime adapter (`python/raison_adapter/` for Python):** strictly dynamic execution responsibilities that require running inside the target interpreter and test runner — validating rewritten files with the target interpreter (`compile()`), collecting dynamic parametrized test cases (`callspec.params`), running phase-split traces (`call` vs `setup`/`teardown`, subprocess propagation, cache clearing), and keeping a persistent worker warm to run chosen tests with the requested break switched on.
 
 **Rust as a target language** is later work: each break needs a recompile, and mapping tests to lines is less direct. [cargo-mutants](https://github.com/sourcefrog/cargo-mutants) already makes breaks in Rust code and should be studied first, as [mutmut](https://github.com/boxed/mutmut) should be for switching breaks in Python.
 
