@@ -77,8 +77,8 @@ Commit subjects and pull request titles follow [Conventional Commits](https://ww
 
 ## Releases
 
-[release-please](https://github.com/googleapis/release-please) reads the commits on `main` and keeps a release pull request with the next version and `CHANGELOG.md`. Merging it creates the `vX.Y.Z` tag and the GitHub release. `feat` and `fix` commits make a release; before 1.0, `feat` and breaking changes bump the minor version and `fix` bumps the patch.
+Releases need no manual step. After CI passes on `main`, [python-semantic-release](https://python-semantic-release.readthedocs.io/) reads the commits since the last release, writes the next version and `CHANGELOG.md`, pushes a `chore(release)` commit and creates the `vX.Y.Z` tag and GitHub release. `feat`, `fix` and `perf` commits make a release; before 1.0, `feat` and breaking changes bump the minor version, `fix` and `perf` the patch.
 
-Do not edit a version number or `CHANGELOG.md` by hand. [`release-please-config.json`](../release-please-config.json) lists under `extra-files` every file that holds the version; a new one goes there in the pull request that adds it. In a file that is not TOML, JSON or YAML, list its path and put `x-release-please-version` in a comment on the version's line.
+Do not edit a version number or `CHANGELOG.md` by hand. [`releaserc.toml`](../releaserc.toml) lists every file that holds the version; a new one goes there in the pull request that adds it: a TOML field in `version_toml`, and a `raison@vX.Y.Z` or `rev: vX.Y.Z` reference in a README or other page in `version_variables`.
 
-The workflow signs in as a GitHub App, so that the release pull request starts CI. A repository admin sets it up once: create an App with read and write access to contents, issues and pull requests, install it on this repository, then set the `RELEASE_APP_CLIENT_ID` variable and the `RELEASE_APP_PRIVATE_KEY` secret.
+The `versioning` job pushes with the `GH_TOKEN` secret: a token of a repository admin with read and write access to contents, because the `main` ruleset lets only admins push without a pull request.

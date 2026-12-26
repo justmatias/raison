@@ -14,6 +14,8 @@ dev = [
 ]
 # The security job runs this exact version; Dependabot proposes bumps.
 audit = ["pip-audit==2.10.1"]
+# The versioning job runs this exact version.
+release = ["python-semantic-release==10.7.0"]
 
 [build-system]
 requires = ["hatchling>=1.27,<2"]
