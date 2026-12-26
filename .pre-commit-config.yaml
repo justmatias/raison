@@ -33,6 +33,16 @@ repos:
         pass_filenames: true
         additional_dependencies: ['@commitlint/config-conventional@21.3.0']
 
+  # Rejects agent co-author trailers and generated-with footers. Human co-authors pass.
+  - repo: local
+    hooks:
+      - id: no-ai-attribution
+        name: no AI attribution
+        language: pygrep
+        stages: [commit-msg]
+        args: [-i]
+        entry: '^co-authored-by:.*(@anthropic\.com|@openai\.com|cursoragent@|\b(claude (code|opus|sonnet|haiku|fable)|codex|chatgpt|copilot|cursor|opencode|deepseek|gemini|grok|glm|composer)\b)|^\W*generated (with|by) \[?(claude|codex|chatgpt|copilot|cursor|opencode|deepseek|gemini|grok|glm|composer)\b'
+
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: 'v0.17.8'
     hooks:
