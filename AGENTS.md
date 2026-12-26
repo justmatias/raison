@@ -10,7 +10,7 @@ Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup (`mise`), th
 
 - **Workspace crate isolation.** Follow [ARCHITECTURE.md](ARCHITECTURE.md):
   - `crates/raison-core/` stays completely language-agnostic (zero `tree-sitter-*`, `raison-lang-*`, or `raison-langs` dependencies).
-  - Each target language lives in its own `crates/raison-lang-<language>/` crate (starting with `crates/raison-lang-python/`) holding both its static `tree-sitter` logic and its thin `runtime/` plugin (`crates/raison-lang-python/runtime/_raison/`). Sibling language crates never depend on each other.
+  - Each target language lives in its own `crates/raison-lang-<language>/` crate (starting with `crates/raison-lang-python/`) holding both its static `tree-sitter` logic and its thin `runtime/` plugin (`crates/raison-lang-python/runtime/raison/`). Sibling language crates never depend on each other.
   - `crates/raison-langs/` is a thin feature-gated catalog registering enabled language crates; `crates/raison-cli/` never depends directly on `raison-lang-*` or `tree-sitter-*`.
   - Isolation is enforced at compile time and by `crates/raison-langs/tests/architecture_guard.rs`.
 - **Keep target-language manifests inside their language crate.** Each target language's runtime plugin owns its own manifest and lockfile under `crates/raison-lang-<language>/runtime/` (for example `crates/raison-lang-python/runtime/pyproject.toml` and `uv.lock`). Only the Cargo workspace and repo-wide tooling (`mise.toml`, `.pre-commit-config.yaml`, `.rulepack.toml`, `rulepack.lock`) live at the repository root.

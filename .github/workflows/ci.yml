@@ -60,10 +60,6 @@ jobs:
       - name: Setup environment
         uses: ./.github/actions/setup-env
 
-      - name: Cache Cargo artifacts
-        if: matrix.python-version == '3.12'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-
       # Hook environments link to this interpreter. A new patch release breaks
       # them, so the cache key names the exact version.
       - name: Read the exact Python version
@@ -80,7 +76,11 @@ jobs:
         if: matrix.python-version == '3.12'
         env:
           SKIP: no-commit-to-branch,rulepack-lint
-        run: mise run lint
+        run: pre-commit run --all-files
+
+      - name: Check Python runtime dependencies
+        if: matrix.python-version == '3.12'
+        run: mise run deptry
 
       # Only pylint and mypy follow the running interpreter. The other hooks
       # give the same result on every version.

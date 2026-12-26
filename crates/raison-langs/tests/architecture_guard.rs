@@ -39,7 +39,6 @@ fn workspace_crate_dependencies_respect_language_isolation() -> Result<(), Box<d
         .parent()
         .ok_or("expected raison-langs to live inside crates/")?;
 
-    // 1. raison-core stays completely language-agnostic.
     let core_deps = parse_dependencies(&crates_dir.join("raison-core/Cargo.toml"))?;
     for dep in &core_deps {
         assert!(
@@ -50,7 +49,6 @@ fn workspace_crate_dependencies_respect_language_isolation() -> Result<(), Box<d
         );
     }
 
-    // 2. raison-langs only depends on raison-core and raison-lang-* crates.
     let catalog_deps = parse_dependencies(&manifest_dir.join("Cargo.toml"))?;
     for dep in &catalog_deps {
         assert!(
@@ -59,7 +57,6 @@ fn workspace_crate_dependencies_respect_language_isolation() -> Result<(), Box<d
         );
     }
 
-    // 3. raison-cli never imports language crates or tree-sitter grammars directly.
     let cli_deps = parse_dependencies(&crates_dir.join("raison-cli/Cargo.toml"))?;
     for dep in &cli_deps {
         assert!(
@@ -68,7 +65,6 @@ fn workspace_crate_dependencies_respect_language_isolation() -> Result<(), Box<d
         );
     }
 
-    // 4. Each raison-lang-* crate depends on raison-core and never on sibling lang crates or raison-langs.
     let mut lang_crate_count = 0usize;
     for entry in fs::read_dir(crates_dir)? {
         let path = entry?.path();

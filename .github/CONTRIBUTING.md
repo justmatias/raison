@@ -34,7 +34,7 @@ Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check c
 3. Before you push, run and fix everything they report:
 
    ```bash
-   mise run lint         # every pre-commit hook on every file (Rust, Python, workflows, secrets)
+   mise run lint         # pre-commit hooks, cargo fmt/clippy, and deptry
    mise run test         # Rust workspace tests and Python runtime tests (100% coverage minimum)
    mise run deny         # cargo-deny advisories, licenses, bans and sources
    mise run duplication  # fails when >3% of crates/ or Python runtime source is duplicated
@@ -46,7 +46,7 @@ Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check c
 
 - **Rust workspace:** `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings` (strict pedantic lints, no `unsafe`, no `unwrap()`/`expect()`), `cargo test --workspace --all-targets` (including `crates/raison-langs/tests/architecture_guard.rs`), and `cargo deny check`.
 - **Python runtime (`crates/raison-lang-python/runtime/`):** `ruff` (cyclomatic complexity <= 10, Refurb, bugbear, print ban), `mypy` strict, `pylint`, `bandit`, `unref`, `deptry`, `pytest` with 100% branch coverage, and `pip-audit`.
-- **Repo-wide rules & duplication:** `rulepack lint` (`.rulepack.toml` / `rulepack.lock` at the root, scanning all supported languages) and `jscpd` (3% duplication threshold on `crates/` and `crates/raison-lang-python/runtime/_raison/`).
+- **Repo-wide rules & duplication:** `rulepack lint` (`.rulepack.toml` / `rulepack.lock` at the root, scanning all supported languages) and `jscpd` (3% duplication threshold on `crates/` and `crates/raison-lang-python/runtime/raison/`).
 - **Workflows & repo hygiene:** `actionlint`, `zizmor`, `hookpin`, `gitleaks`, and `validate-pyproject`.
 
 ## Commits and pull request titles

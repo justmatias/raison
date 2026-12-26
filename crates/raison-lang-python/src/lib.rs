@@ -1,9 +1,7 @@
 use raison_core::LanguageDescriptor;
 
-/// Descriptor for the Python target-language crate.
 pub const PYTHON_LANGUAGE: LanguageDescriptor = LanguageDescriptor { id: "python" };
 
-/// Return the descriptor registered into `raison-langs`.
 #[must_use]
 pub const fn descriptor() -> LanguageDescriptor {
     PYTHON_LANGUAGE

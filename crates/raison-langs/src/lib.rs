@@ -1,6 +1,5 @@
 use raison_core::LanguageDescriptor;
 
-/// Return descriptors for all feature-enabled target-language crates.
 #[must_use]
 pub fn builtin_languages() -> Vec<LanguageDescriptor> {
     vec![

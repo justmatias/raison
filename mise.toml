@@ -11,8 +11,21 @@ cargo-deny = "0.22.3"
 # Read the Rust toolchain pin from rust-toolchain.toml instead of duplicating it here.
 idiomatic_version_file_enable_tools = ["rust"]
 
+[tasks.lint-rust]
+description = "Check Rust formatting and clippy across the workspace"
+run = [
+  "cargo fmt --all -- --check",
+  "cargo clippy --workspace --all-targets --all-features -- -D warnings",
+]
+
+[tasks.deptry]
+description = "Check Python runtime imports against declared dependencies"
+dir = "crates/raison-lang-python/runtime"
+run = "uv run --locked deptry ."
+
 [tasks.lint]
-description = "Run every pre-commit hook on every file"
+description = "Run pre-commit, Rust lints, and deptry"
+depends = ["lint-rust", "deptry"]
 run = "pre-commit run --all-files"
 
 [tasks.test-rust]
@@ -36,6 +49,6 @@ run = "cargo deny check"
 description = "Fail when more than 3% of the Rust or Python source lines are duplicated"
 run = [
   "npx --yes jscpd@5.4.3 --format rust --threshold 3 --fail-on-empty crates",
-  # Add --fail-on-empty once crates/raison-lang-python/runtime/_raison/ grows past jscpd's 50-token minimum.
-  "npx --yes jscpd@5.4.3 --format python --threshold 3 crates/raison-lang-python/runtime/_raison",
+  # Add --fail-on-empty once crates/raison-lang-python/runtime/raison/ grows past jscpd's 50-token minimum.
+  "npx --yes jscpd@5.4.3 --format python --threshold 3 crates/raison-lang-python/runtime/raison",
 ]
