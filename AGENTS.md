@@ -12,7 +12,7 @@ Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup (`mise`), th
   - `crates/raison-core/` stays completely language-agnostic (zero `tree-sitter-*`, `raison-lang-*`, or `raison-langs` dependencies).
   - Each target language lives in its own `crates/raison-lang-<language>/` crate (starting with `crates/raison-lang-python/`) holding both its static `tree-sitter` logic and its thin `runtime/` plugin (`crates/raison-lang-python/runtime/raison/`). Sibling language crates never depend on each other.
   - `crates/raison-langs/` is a thin feature-gated catalog registering enabled language crates; `crates/raison-cli/` never depends directly on `raison-lang-*` or `tree-sitter-*`.
-  - Cargo enforces isolation at compile time. Add a dependency guard test together with `crates/raison-langs/`.
+  - Review checks these rules for now. [#21](https://github.com/justmatias/raison/issues/21) decides how to automate them.
 - **Keep target-language manifests inside their language crate.** Each target language's runtime plugin owns its own manifest and lockfile under `crates/raison-lang-<language>/runtime/` (for example `crates/raison-lang-python/runtime/pyproject.toml` and `uv.lock`). Only the Cargo workspace and repo-wide tooling (`mise.toml`, `.pre-commit-config.yaml`, `.rulepack.toml`, `rulepack.lock`) live at the repository root.
 - **No shortcuts in Rust.** Workspace lints forbid `unsafe` and warn on `unwrap_used`, `expect_used`, `dbg_macro`, and `todo` (denied in CI via `-D warnings`). Propagate errors with structured error types; keep `expect()` out of library and CLI code.
 - **Never mutate the target repository.** raison's core invariant is that breaks happen only in scratch copies; never write into a user's working tree.

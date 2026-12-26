@@ -8,7 +8,7 @@ For behavior, verdicts, and build order, see [docs/spec.md](docs/spec.md).
 
 - **Deep modules:** keep a small interface over a deep implementation so callers and tests exercise rich behavior without learning internals.
 - **Single owner per state:** each piece of state (config, git/scratch view, static syntax, execution sessions, search state, report) has one owning crate and module.
-- **Compile-time language isolation:** `raison-core` has zero `tree-sitter-*` or language-crate dependencies; each target language lives in one self-contained `crates/raison-lang-<language>/` crate alongside its thin `runtime/` plugin.
+- **Language isolation:** `raison-core` has zero `tree-sitter-*` or language-crate dependencies; each target language lives in one self-contained `crates/raison-lang-<language>/` crate alongside its thin `runtime/` plugin.
 - **Real seams:** the `TestRunner` / `WorkerSession` execution seam has two real adapters from day one (`PythonAdapter` in production, `FakeRunner` in unit/integration tests).
 - **Never mutate the user's repository:** every source rewrite and test execution happens inside an isolated per-worker scratch directory.
 
@@ -56,9 +56,7 @@ This is the target layout. Today the repository holds only the empty `raison-cor
     │       └── tests/
     ├── raison-langs/                  # Thin feature-gated catalog registering enabled language crates
     │   ├── Cargo.toml                 # Features: default = ["lang-python"]
-    │   ├── src/lib.rs                 # builtin_languages() / registry wiring
-    │   └── tests/
-    │       └── architecture_guard.rs  # Enforces Cargo.toml isolation across workspace crates
+    │   └── src/lib.rs                 # builtin_languages() / registry wiring
     └── raison-cli/                    # Thin binary crate (`raison`), depends only on raison-core + raison-langs
         ├── Cargo.toml
         └── src/main.rs                # Parses CLI args, maps errors to exit 0/1/2, invokes raison-core
@@ -90,7 +88,7 @@ This is the target layout. Today the repository holds only the empty `raison-cor
 
 ### Enforcing isolation
 
-Cargo enforces crate boundaries at compile time, and `crates/raison-langs/tests/architecture_guard.rs`, added with that crate, checks these rules:
+Review checks these crate boundaries for now; [#21](https://github.com/justmatias/raison/issues/21) decides how to automate them:
 - `raison-core` never depends on `tree-sitter-*`, `raison-lang-*`, or `raison-langs`.
 - `raison-lang-*` crates depend on `raison-core` and never depend on sibling `raison-lang-*` crates or `raison-langs`.
 - `raison-langs` depends only on `raison-core` and feature-gated `raison-lang-*` crates.
