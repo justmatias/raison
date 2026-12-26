@@ -90,6 +90,11 @@ repos:
         additional_dependencies:
           - pytest==9.2.0
 
+  - repo: https://github.com/justmatias/rulepack
+    rev: v0.58.1
+    hooks:
+      - id: rulepack-lint
+
   - repo: local
     hooks:
       - id: cargo-fmt
@@ -110,8 +115,3 @@ repos:
         language: system
         pass_filenames: false
         files: ^crates/raison-lang-python/runtime/(.*\.pyi?|pyproject\.toml|uv\.lock)$
-      - id: rulepack-lint
-        name: rulepack lint (ast-grep scan of staged files)
-        entry: rulepack lint --
-        language: system
-        types: [text]
