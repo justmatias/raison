@@ -18,7 +18,7 @@ idiomatic_version_file_enable_tools = ["rust"]
 description = "Check Rust formatting and clippy across the workspace"
 run = [
   "cargo fmt --all -- --check",
-  "cargo clippy --workspace --all-targets --all-features -- -D warnings",
+  "cargo clippy --workspace --all-targets --all-features --locked -- -D warnings",
 ]
 
 [tasks.deptry]
