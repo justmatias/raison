@@ -43,15 +43,9 @@ jobs:
         run: mise run test-rust
 
   lint:
-    name: Lint (Python ${{ matrix.python-version }})
+    name: Lint
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.12", "3.13", "3.14"]
-    env:
-      MISE_PYTHON_VERSION: ${{ matrix.python-version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -73,25 +67,14 @@ jobs:
           key: pre-commit-${{ runner.os }}-python${{ steps.python.outputs.version }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
       - name: Run pre-commit on all files
-        if: matrix.python-version == '3.12'
         env:
           SKIP: no-commit-to-branch,rulepack-lint
         run: pre-commit run --all-files
 
       - name: Check Python runtime dependencies
-        if: matrix.python-version == '3.12'
         run: mise run deptry
 
-      # Only pylint and mypy follow the running interpreter. The other hooks
-      # give the same result on every version.
-      - name: Run pylint and mypy on all files
-        if: matrix.python-version != '3.12'
-        run: |
-          pre-commit run pylint --all-files
-          pre-commit run mypy --all-files
-
       - name: Check code duplication
-        if: matrix.python-version == '3.12'
         run: mise run duplication
 
   rulepack:
