@@ -91,6 +91,6 @@ repos:
           - pytest==9.2.0
 
   - repo: https://github.com/justmatias/rulepack
-    rev: v0.58.1
+    rev: v0.57.0
     hooks:
       - id: rulepack-lint

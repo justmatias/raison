@@ -15,5 +15,8 @@ lang-python = ["dep:raison-lang-python"]
 raison-core.workspace = true
 raison-lang-python = { workspace = true, optional = true }
 
+[dev-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true
