@@ -26,6 +26,7 @@ Then you can drop the `mise exec --` prefix. `mise tasks` lists the tasks.
 
 ## Make a change
 
+See [ARCHITECTURE.md](../ARCHITECTURE.md) for module ownership and seams (`Language` and `TestRunner`).
 Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check cannot enforce.
 
 1. Branch from `main` as `type/short-description`, for example `feat/config-parser`. The hooks refuse commits to `main`.
