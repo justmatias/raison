@@ -1,0 +1,26 @@
+# Agent guide for raison
+
+raison asks every test for its reason to exist: a small bug that this test catches and no other test does. The contributor rules live in [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) and the design lives in [docs/spec.md](docs/spec.md); this file adds what an agent needs before it edits code.
+
+## Setup, checks and pull requests
+
+Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup (`mise`), the checks to run, branch and commit names, commit and pull request titles, and the pull request template.
+
+## Rules to know before you edit
+
+- **Rust CLI + Python adapter split.** Orchestration, CLI, config parsing, diffing, break scheduling, verdict resolution, and reporting live in Rust (`src/`). Python AST inspection, tracing, break execution, and pytest integration live in `python/raison_adapter/`.
+- **No shortcuts in Rust.** `Cargo.toml` forbids `unsafe` and warns on `unwrap_used`, `expect_used`, `dbg_macro`, and `todo` (denied in CI via `-D warnings`). Propagate errors with structured error types; keep `expect()` out of library and CLI code.
+- **Never mutate the target repository.** raison's core invariant is that breaks happen only in scratch copies; never write into a user's working tree.
+- **Do not hand-edit lockfiles.** Update `Cargo.lock` with `cargo`, `uv.lock` with `uv lock`, and `rulepack.lock` with `uv run rulepack packs upgrade`.
+- **Keep docs in sync.** When setup, commands, flags, or contributor workflows change, update `docs/spec.md`, `.github/CONTRIBUTING.md`, or `AGENTS.md` in the same pull request.
+- **No AI attribution.** Never add agent or model co-author trailers or generated-with footers to commits or pull requests.
+
+## Review rules
+
+A reviewer checks these in every pull request alongside automated linters:
+
+- **Prove it works.** Run the real checks (`mise run lint`, `mise run test`, `mise run deny`, `mise run duplication`) and inspect the actual behavior, not just a build exit code.
+- **Reuse test setup.** Put shared Python fixtures in `python/tests/conftest.py` and shared Rust test helpers in test modules instead of duplicating setup.
+- **Assert state before and after a change.** A test that changes or removes state must assert the starting state before the action and the resulting state after it.
+- **Keep unit tests off the network and real clock.** Use local temporary repositories, fixtures, or injected clocks.
+- **Delete a test that cannot fail.** A test that only asserts a mock it just configured proves nothing.

@@ -1,0 +1,112 @@
+[project]
+name = "raison-adapter"
+version = "0.1.0"
+description = "Python runtime and pytest adapter for raison."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "deptry>=0.25.1",
+    "pre-commit>=4",
+    "pytest>=9",
+    "pytest-cov>=7",
+    "rulepack>=0.54.2",
+]
+# The security job runs this exact version; Dependabot proposes bumps.
+audit = ["pip-audit==2.10.1"]
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["python/raison_adapter"]
+
+[tool.deptry]
+known_first_party = ["raison_adapter"]
+
+[tool.pytest.ini_options]
+testpaths = ["python/tests"]
+
+##################################
+# ruff configuration             #
+##################################
+
+[tool.ruff]
+line-length = 88
+preview = true
+fix = true
+lint.extend-select = ["B", "C901", "FURB", "PERF", "SIM", "T20", "UP"]
+format.indent-style = "space"
+format.quote-style = "double"
+format.line-ending = "auto"
+format.skip-magic-trailing-comma = false
+
+##################################
+# pylint configuration           #
+##################################
+
+[tool.pylint]
+source-roots = ["python"]
+disable = [
+  "missing-docstring",
+  "missing-module-docstring",
+  "missing-function-docstring",
+  "too-few-public-methods",
+  "consider-using-assignment-expr",
+  # pytest fixtures take other fixtures as same-named parameters.
+  "redefined-outer-name",
+]
+
+load-plugins = [
+  "pylint.extensions.bad_builtin",
+  "pylint.extensions.code_style",
+  "pylint.extensions.comparison_placement",
+  "pylint.extensions.consider_refactoring_into_while_condition",
+  "pylint.extensions.dunder",
+  "pylint.extensions.eq_without_hash",
+  "pylint.extensions.for_any_all",
+  "pylint.extensions.mccabe",
+  "pylint.extensions.no_self_use",
+  "pylint.extensions.overlapping_exceptions",
+  "pylint.extensions.private_import",
+  "pylint.extensions.redefined_loop_name",
+  "pylint.extensions.set_membership",
+]
+
+##################################
+# mypy configuration             #
+##################################
+
+[tool.mypy]
+mypy_path = "python"
+explicit_package_bases = true
+disallow_untyped_defs = true
+show_error_codes = true
+no_implicit_optional = true
+warn_return_any = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unreachable = true
+strict_equality = true
+disallow_any_explicit = true
+disallow_any_generics = true
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+warn_return_any = false
+disallow_any_explicit = false
+
+##################################
+# coverage configuration         #
+##################################
+
+[tool.coverage.run]
+source_pkgs = ["raison_adapter"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 100
