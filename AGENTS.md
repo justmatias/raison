@@ -15,7 +15,7 @@ Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup (`mise`), th
 
 ## Architecture spec (AEL)
 
-[`.ael/`](.ael) holds the architecture and invariants; [CONTRIBUTING.md](.github/CONTRIBUTING.md#architecture-spec) says how to update it. `ael check` does not read `Cargo.toml`, so review checks manifest dependencies and the other gaps in [Enforcing isolation](ARCHITECTURE.md#enforcing-isolation).
+[`.ael/`](.ael) holds the architecture and invariants; [CONTRIBUTING.md](.github/CONTRIBUTING.md#architecture-spec) says how to update it. `ael check` does not read `Cargo.toml`, so review checks manifest dependencies and the other [unmodeled obligations](.ael/README.md#known-unmodeled-obligations).
 
 - Before you edit a file, run `mise exec -- ael contract <file>`. After you edit, run `mise run ael`.
 

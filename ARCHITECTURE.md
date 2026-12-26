@@ -13,13 +13,4 @@ For behavior, verdicts and build order, see [docs/spec.md](docs/spec.md).
 
 Today the repository holds only the empty `raison-core` crate and the empty Python `raison` package; every other piece arrives with the code that needs it.
 
-## Enforcing isolation
-
-Review, not `ael check`, catches:
-
-- a dependency declared in `Cargo.toml` or `pyproject.toml` but not imported;
-- an import under `#[cfg(test)]`, `extern crate`, `importlib`, or of a third-party package under `TYPE_CHECKING`;
-- a third-party crate or package that `.ael/system.k` does not list by exact name, including new grammars and LLM SDKs;
-- `std` I/O (`std::fs`, `std::process`) in `engine::diff`, `engine::verdicts` or `report`;
-- scheduling, verdict logic or test diffing written inside the Python runtime;
-- any import in the Python runtime tests, which the spec does not index.
+[`.ael/README.md`](.ael/README.md) lists what `ael check` cannot see.

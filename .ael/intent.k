@@ -10,13 +10,6 @@ ael.Requirement("reason_for_each_test") {
     statement = "raison asks each new test for a small bug that it catches and no other test does."
 }
 
-ael.Invariant("user_tree_never_mutated") {
-    title = "The user's tree is untouched"
-    statement = "Breaks and test runs happen only in scratch copies; raison never writes into the user's working tree."
-    category = "safety"
-    scope = [ref.component("core"), ref.component("lang_python")]
-}
-
 ael.Constraint("no_llm") {
     title = "No LLM use"
     statement = "raison decides every verdict deterministically and calls no language model."
@@ -33,10 +26,6 @@ ael.Constraint("warn_only") {
 
 impl.Bind(ref.requirement("reason_for_each_test")) {
     unverified = [impl.Gap {reason = "No verdict code exists yet, so no test judges anything."}]
-}
-
-impl.Bind(ref.invariant("user_tree_never_mutated")) {
-    unverified = [impl.Gap {reason = "No test yet compares the user's tree before and after a run."}]
 }
 
 impl.Bind(ref.constraint("no_llm")) {

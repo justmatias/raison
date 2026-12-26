@@ -11,58 +11,6 @@ _no_llm = ael.Forbid(ref.component("llm_sdk")) {per = [ref.constraint("no_llm")]
 _isolated = [ref.decision("cargo_crate_isolation")]
 _pure = [ref.decision("pure_decision_modules")]
 
-# Third-party dependencies. AEL matches exact package names, so list each one.
-
-ael.Component("tree_sitter") {
-    title = "Tree-sitter"
-    statement = "Third-party parsers and grammars that only a language crate uses."
-    external = True
-}
-
-ael.Component("static_analysis") {
-    title = "Python static analysis"
-    statement = "Python parsing modules that the runtime plugin leaves to its Rust crate."
-    external = True
-}
-
-ael.Component("llm_sdk") {
-    title = "LLM SDKs"
-    statement = "Language model client libraries, which no part of raison imports."
-    external = True
-}
-
-impl.Bind(ref.component("tree_sitter")) {
-    packages = [
-        "tree_sitter_go"
-        "tree_sitter_javascript"
-        "tree_sitter_language"
-        "tree_sitter_python"
-        "tree_sitter_rust"
-        "tree_sitter_typescript"
-    ]
-}
-
-impl.Bind(ref.component("static_analysis")) {packages = ["ast", "libcst", "tree_sitter", "tree_sitter_python"]}
-
-impl.Bind(ref.component("llm_sdk")) {
-    packages = [
-        "anthropic"
-        "async_openai"
-        "cohere"
-        "genai"
-        "google.genai"
-        "google.generativeai"
-        "langchain"
-        "langchain_rust"
-        "litellm"
-        "mistralai"
-        "ollama"
-        "ollama_rs"
-        "openai"
-        "rig"
-    ]
-}
-
 # Core crate and its modules
 
 ael.Component("core") {
@@ -165,32 +113,6 @@ crates/raison-core/src/report.rs. Renders rollups, notices and the 5x speed hint
 
 impl.Bind(ref.component("core")) {owns = [impl.glob("crates/raison-core/src/lib.rs")]}
 
-# The two seams
-
-ael.Interface("language") {
-    title = "Static language seam"
-    statement = "Isolates grammars, break rewriting, test extraction, harness notices and scratch overlays behind one trait."
-    mechanism = "plugin"
-    description = """\
-Trait raison_core::lang::Language, defined in crates/raison-core/src/lang.rs:
-id(&self) -> &'static str
-instrument_sources(&self, files: &[SourceFile]) -> Result<Vec<InstrumentedFile>, LangError>
-extract_tests(&self, files: &[SourceFile]) -> Result<Vec<TestDef>, LangError>
-harness_notices(&self, changed_files: &[ChangedFile]) -> Vec<Notice>
-prepare_scratch_env(&self, repo_root: &Path, scratch_dir: &Path) -> Result<ScratchEnv, LangError>
-"""
-}
-
-ael.Interface("test_runner") {
-    title = "Execution seam"
-    statement = "Isolates target-runtime execution behind a language-agnostic protocol."
-    mechanism = "plugin"
-    description = """\
-Defined in crates/raison-core/src/runner.rs. TestRunner::validate_syntax, self_check, trace and spawn_worker;
-WorkerSession::run(&mut self, request: &RunRequest) -> Result<RunResponse, RunnerError> and restart.
-"""
-}
-
 # Language crates. Every language crate is a child of `lang_crates`, which
 # forbids itself, so no child can import a sibling.
 
@@ -267,5 +189,57 @@ crates/raison-cli/, the raison binary. It depends only on raison-core and raison
         ael.Forbid(ref.component("tree_sitter")) {per = _isolated}
         ael.Forbid(ref.component("lang_crates")) {per = _isolated}
         _no_llm
+    ]
+}
+
+# Third-party dependencies. AEL matches exact package names, so list each one.
+
+ael.Component("tree_sitter") {
+    title = "Tree-sitter"
+    statement = "Third-party parsers and grammars that only a language crate uses."
+    external = True
+}
+
+ael.Component("static_analysis") {
+    title = "Python static analysis"
+    statement = "Python parsing modules that the runtime plugin leaves to its Rust crate."
+    external = True
+}
+
+ael.Component("llm_sdk") {
+    title = "LLM SDKs"
+    statement = "Language model client libraries, which no part of raison imports."
+    external = True
+}
+
+impl.Bind(ref.component("tree_sitter")) {
+    packages = [
+        "tree_sitter_go"
+        "tree_sitter_javascript"
+        "tree_sitter_language"
+        "tree_sitter_python"
+        "tree_sitter_rust"
+        "tree_sitter_typescript"
+    ]
+}
+
+impl.Bind(ref.component("static_analysis")) {packages = ["ast", "libcst", "tree_sitter", "tree_sitter_python"]}
+
+impl.Bind(ref.component("llm_sdk")) {
+    packages = [
+        "anthropic"
+        "async_openai"
+        "cohere"
+        "genai"
+        "google.genai"
+        "google.generativeai"
+        "langchain"
+        "langchain_rust"
+        "litellm"
+        "mistralai"
+        "ollama"
+        "ollama_rs"
+        "openai"
+        "rig"
     ]
 }
