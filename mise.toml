@@ -7,6 +7,8 @@ cargo-deny = "0.22.3"
 # Use pipx (uv tool) instead of the pre-commit.pyz zipapp, which bundles an older nodeenv on Linux.
 "pipx:pre-commit" = "4.7.0"
 "pipx:rulepack" = "0.57.0"
+# The versioning job in CI runs this to release from main.
+"pipx:python-semantic-release" = "10.7.0"
 
 [settings]
 # Read the Rust toolchain pin from rust-toolchain.toml instead of duplicating it here.

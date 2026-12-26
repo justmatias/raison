@@ -74,3 +74,11 @@ does the pre-commit hook. After reviewing the change, run
 ## Commits and pull request titles
 
 Commit subjects and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope)!: summary`, in the imperative mood, at most 72 characters, with no trailing period. The `commit-msg` hook runs [commitlint](https://commitlint.js.org/) with [`.commitlintrc.yaml`](../.commitlintrc.yaml) on each commit message, and the `PR title` workflow runs the same hook on the title.
+
+## Releases
+
+Releases need no manual step. After CI passes on `main`, [python-semantic-release](https://python-semantic-release.readthedocs.io/) reads the commits since the last release, writes the next version and `CHANGELOG.md`, pushes a `chore(release)` commit and creates the `vX.Y.Z` tag and GitHub release. `feat`, `fix` and `perf` commits make a release; before 1.0, `feat` and breaking changes bump the minor version, `fix` and `perf` the patch.
+
+Do not edit a version number or `CHANGELOG.md` by hand. [`releaserc.toml`](../releaserc.toml) lists every file that holds the version; a new one goes there in the pull request that adds it: a TOML field in `version_toml`, and a `raison@vX.Y.Z` or `rev: vX.Y.Z` reference in a README or other page in `version_variables`.
+
+The `versioning` job pushes with the `GH_TOKEN` secret: a token of a repository admin with read and write access to contents, because the `main` ruleset lets only admins push without a pull request.

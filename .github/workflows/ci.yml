@@ -195,3 +195,33 @@ jobs:
           requirements="$RUNNER_TEMP/requirements-audit.txt"
           uv export --directory crates/raison-lang-python/runtime --frozen --all-groups --no-emit-project --format requirements-txt -o "$requirements"
           uv run --directory crates/raison-lang-python/runtime --frozen --only-group audit pip-audit -r "$requirements" --disable-pip --require-hashes
+
+  versioning:
+    name: Versioning
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [rust, lint, rulepack, tests-python, portability, security]
+    # semantic-release reads the squash commits on main, so parallel pull
+    # requests never compete for the same version. It pushes the release commit
+    # with GH_TOKEN, which the main ruleset lets bypass the pull request rule.
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.GH_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: true
+
+      # Installs semantic-release, and the cargo and uv that build_command runs.
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+
+      - name: Release with semantic-release
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GIT_COMMIT_AUTHOR: "github-actions[bot] <github-actions[bot]@users.noreply.github.com>"
+        run: semantic-release --config releaserc.toml version
