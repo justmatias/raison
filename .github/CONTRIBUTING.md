@@ -8,14 +8,14 @@ Thanks for helping. Bug reports, ideas and pull requests are all welcome.
 ## Set up
 
 You need Git and [mise](https://mise.jdx.dev/getting-started.html). `mise.toml`
-pins Python, `uv`, Node.js, `cargo-deny`, `pre-commit` and `rulepack`, reads
+pins Python, `uv`, Node.js, `cargo-deny`, `pre-commit`, `rulepack` and `ael`, reads
 the Rust toolchain pin from `rust-toolchain.toml`, and defines the tasks below.
 
 ```bash
 git clone https://github.com/justmatias/raison
 cd raison
 mise trust                                                              # lets mise read the repository's mise.toml
-mise install                                                            # Rust, cargo-deny, Python, uv, Node.js, pre-commit, rulepack
+mise install                                                            # Rust, cargo-deny, Python, uv, Node.js, pre-commit, rulepack, ael
 mise exec -- uv sync --directory crates/raison-lang-python/runtime      # creates the Python runtime .venv with dev dependencies
 mise exec -- pre-commit install                                         # installs the pre-commit and commit-msg hooks
 ```
@@ -38,15 +38,40 @@ Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check c
    mise run test         # Rust workspace tests and Python runtime tests (100% coverage minimum)
    mise run deny         # cargo-deny advisories, licenses, bans and sources
    mise run duplication  # fails when >3% of crates/ or Python runtime source is duplicated
+   mise run ael          # ael check and ael vet against .ael/ (see Architecture spec)
    ```
 
 4. Open the pull request and fill in the template.
+
+## Architecture spec
+
+[`.ael/`](../.ael) records the intent, the module boundaries from
+[ARCHITECTURE.md](../ARCHITECTURE.md) and the main decisions, for
+[AEL](https://github.com/0xff-ai/ael). `mise run lint`, the pre-commit hook and
+CI check the code against it.
+
+```bash
+mise exec -- ael contract crates/raison-core/src/lib.rs   # what applies to one file
+mise run ael                                              # check the code, then review ownership
+```
+
+Update `.ael/` in the same pull request as the code:
+
+- **A new module or crate** fails as `bind/unowned-file`. In `.ael/system.k`, give its component an `impl.Bind` with `owns` for the path, adding the component first if there is none.
+- **A new test** that guards a claim goes in that claim's `verified_by`; narrow or delete the `impl.Gap` it closes. Then run `mise exec -- ael pin` and commit `.ael/ael.pins`.
+- **A new design choice** gets a `Decision` in `.ael/reasoning.k`.
+
+While a change to a committed spec is uncommitted, `ael check` exits 3, and so
+does the pre-commit hook. After reviewing the change, run
+`mise exec -- ael check --strict --allow-spec-edit`, and if it passes, commit with
+`SKIP=ael-check git commit`.
 
 ## Static analysis in CI
 
 - **Rust workspace:** `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings` (strict pedantic lints, no `unsafe`, no `unwrap()`/`expect()`), `cargo test --workspace --all-targets`, and `cargo deny check`.
 - **Python runtime (`crates/raison-lang-python/runtime/`):** `ruff` (cyclomatic complexity <= 10, Refurb, bugbear, print ban), `mypy` strict, `pylint`, `bandit`, `unref`, `deptry`, `pytest` with 100% branch coverage, and `pip-audit`.
 - **Repo-wide rules & duplication:** `rulepack lint` (`.rulepack.toml` / `rulepack.lock` at the root, scanning all supported languages) and `jscpd` (3% duplication threshold on `crates/` and `crates/raison-lang-python/runtime/raison/`).
+- **Architecture spec:** on pull requests, `ael check --strict`, `ael vet` and `ael diff` (listed in the job summary).
 - **Workflows & repo hygiene:** `actionlint`, `zizmor`, `hookpin`, `gitleaks`, and `validate-pyproject`.
 
 ## Commits and pull request titles

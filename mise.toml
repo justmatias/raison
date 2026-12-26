@@ -3,6 +3,7 @@ python = "3.12"
 uv = "0.13.17"
 node = "24"
 cargo-deny = "0.22.3"
+"github:0xff-ai/ael" = "0.3.0"
 # Use pipx (uv tool) instead of the pre-commit.pyz zipapp, which bundles an older nodeenv on Linux.
 "pipx:pre-commit" = "4.7.0"
 "pipx:rulepack" = "0.57.0"
@@ -22,6 +23,13 @@ run = [
 description = "Check Python runtime imports against declared dependencies"
 dir = "crates/raison-lang-python/runtime"
 run = "uv run --locked deptry ."
+
+[tasks.ael]
+description = "Check the code against the .ael/ spec and review its ownership"
+run = [
+  "ael check --strict --no-daemon",
+  "ael vet --no-daemon",
+]
 
 [tasks.lint]
 description = "Run pre-commit, Rust lints, and deptry"

@@ -88,12 +88,21 @@ This is the target layout. Today the repository holds only the empty `raison-cor
 
 ### Enforcing isolation
 
-Review checks these crate boundaries for now; [#21](https://github.com/justmatias/raison/issues/21) decides how to automate them:
+`ael check` compares imports with the boundaries in [`.ael/system.k`](.ael/system.k):
 - `raison-core` never depends on `tree-sitter-*`, `raison-lang-*`, or `raison-langs`.
 - `raison-lang-*` crates depend on `raison-core` and never depend on sibling `raison-lang-*` crates or `raison-langs`.
 - `raison-langs` depends only on `raison-core` and feature-gated `raison-lang-*` crates.
 - `raison-cli` never depends directly on `raison-lang-*` or `tree-sitter-*`.
 - `crates/raison-lang-python/runtime/raison/` contains only runtime hooks, syntax validation, and IPC protocol handling — no scheduling, verdict logic, or static AST diffing.
+
+Review, not `ael check`, catches:
+
+- a dependency declared in `Cargo.toml` or `pyproject.toml` but not imported;
+- an import under `#[cfg(test)]`, `extern crate`, `importlib`, or of a third-party package under `TYPE_CHECKING`;
+- a third-party crate or package that `.ael/system.k` does not list by exact name, including new grammars and LLM SDKs;
+- `std` I/O (`std::fs`, `std::process`) in `engine::diff`, `engine::verdicts` or `report`;
+- scheduling, verdict logic or test diffing written inside the Python runtime;
+- any import in the Python runtime tests, which the spec does not index.
 
 ## Adding a new target language
 
@@ -103,3 +112,4 @@ Adding another language (for example TypeScript/Vitest, Go, or Rust) requires no
 2. Implement `raison_core::lang::Language` (static break rewriting, normalized test-function AST extraction, harness notices, scratch env prep) and `raison_core::runner::TestRunner`.
 3. If the language needs an in-process test-runner hook, place its thin runtime plugin and manifest inside `crates/raison-lang-<language>/runtime/` so the repository root stays clean.
 4. Register the crate behind a Cargo feature (`lang-<language>`) in `crates/raison-langs/`.
+5. Add its component to `.ael/system.k` with `parent = ref.component("lang_crates")`, which forbids sibling imports.
