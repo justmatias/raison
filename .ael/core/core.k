@@ -19,22 +19,12 @@ ael.Interface("language") {
     title = "Static language seam"
     statement = "Isolates grammars, break rewriting, test extraction, harness notices and scratch overlays behind one trait."
     mechanism = "plugin"
-    description = """\
-Trait raison_core::lang::Language, defined in crates/raison-core/src/lang.rs:
-id(&self) -> &'static str
-instrument_sources(&self, files: &[SourceFile]) -> Result<Vec<InstrumentedFile>, LangError>
-extract_tests(&self, files: &[SourceFile]) -> Result<Vec<TestDef>, LangError>
-harness_notices(&self, changed_files: &[ChangedFile]) -> Vec<Notice>
-prepare_scratch_env(&self, repo_root: &Path, scratch_dir: &Path) -> Result<ScratchEnv, LangError>
-"""
+    description = "Trait raison_core::lang::Language, defined in crates/raison-core/src/lang.rs."
 }
 
 ael.Interface("test_runner") {
     title = "Execution seam"
     statement = "Isolates target-runtime execution behind a language-agnostic protocol."
     mechanism = "plugin"
-    description = """\
-Defined in crates/raison-core/src/runner.rs. TestRunner::validate_syntax, self_check, trace and spawn_worker;
-WorkerSession::run(&mut self, request: &RunRequest) -> Result<RunResponse, RunnerError> and restart.
-"""
+    description = "Traits TestRunner and WorkerSession, defined in crates/raison-core/src/runner.rs."
 }
