@@ -74,3 +74,11 @@ does the pre-commit hook. After reviewing the change, run
 ## Commits and pull request titles
 
 Commit subjects and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope)!: summary`, in the imperative mood, at most 72 characters, with no trailing period. The `commit-msg` hook runs [commitlint](https://commitlint.js.org/) with [`.commitlintrc.yaml`](../.commitlintrc.yaml) on each commit message, and the `PR title` workflow runs the same hook on the title.
+
+## Releases
+
+[release-please](https://github.com/googleapis/release-please) reads the commits on `main` and keeps a release pull request with the next version and `CHANGELOG.md`. Merging it creates the `vX.Y.Z` tag and the GitHub release. `feat` and `fix` commits make a release; before 1.0, `feat` and breaking changes bump the minor version and `fix` bumps the patch.
+
+Do not edit a version number or `CHANGELOG.md` by hand. [`release-please-config.json`](../release-please-config.json) lists under `extra-files` every file that holds the version; a new one goes there in the pull request that adds it. In a file that is not TOML, JSON or YAML, list its path and put `x-release-please-version` in a comment on the version's line.
+
+The workflow signs in as a GitHub App, so that the release pull request starts CI. A repository admin sets it up once: create an App with read and write access to contents, issues and pull requests, install it on this repository, then set the `RELEASE_APP_CLIENT_ID` variable and the `RELEASE_APP_PRIVATE_KEY` secret.
