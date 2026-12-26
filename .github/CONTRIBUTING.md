@@ -8,14 +8,14 @@ Thanks for helping. Bug reports, ideas and pull requests are all welcome.
 ## Set up
 
 You need Git and [mise](https://mise.jdx.dev/getting-started.html). `mise.toml`
-pins Python, `uv`, Node.js, `cargo-deny`, `pre-commit`, `rulepack` and `ael`, reads
+pins Python, `uv`, Node.js, `cargo-deny`, `pre-commit`, `rulepack`, `ael` and `python-semantic-release`, reads
 the Rust toolchain pin from `rust-toolchain.toml`, and defines the tasks below.
 
 ```bash
 git clone https://github.com/justmatias/raison
 cd raison
 mise trust                                                              # lets mise read the repository's mise.toml
-mise install                                                            # Rust, cargo-deny, Python, uv, Node.js, pre-commit, rulepack, ael
+mise install                                                            # Rust, cargo-deny, Python, uv, Node.js, pre-commit, rulepack, ael, python-semantic-release
 mise exec -- uv sync --directory crates/raison-lang-python/runtime      # creates the Python runtime .venv with dev dependencies
 mise exec -- pre-commit install                                         # installs the pre-commit and commit-msg hooks
 ```
