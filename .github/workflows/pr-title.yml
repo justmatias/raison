@@ -18,12 +18,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup environment
-        uses: ./.github/actions/setup-env
+      - name: Install toolchain with mise
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - name: Lint the title with the commit-msg hook
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           printf '%s\n' "$PR_TITLE" > "$RUNNER_TEMP/pr-title"
-          uv run --frozen pre-commit run commitlint --hook-stage commit-msg --commit-msg-filename "$RUNNER_TEMP/pr-title"
+          pre-commit run commitlint --hook-stage commit-msg --commit-msg-filename "$RUNNER_TEMP/pr-title"

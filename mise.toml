@@ -3,16 +3,16 @@ python = "3.12"
 uv = "0.13.17"
 node = "24"
 cargo-deny = "0.22.3"
+pre-commit = "4.7.0"
+"pipx:rulepack" = "0.57.0"
 
 [settings]
 # Read the Rust toolchain pin from rust-toolchain.toml instead of duplicating it here.
 idiomatic_version_file_enable_tools = ["rust"]
-# Creates .venv on first use and activates it in shells and tasks.
-python.uv_venv_auto = "create|source"
 
 [tasks.lint]
 description = "Run every pre-commit hook on every file"
-run = "uv run pre-commit run --all-files"
+run = "pre-commit run --all-files"
 
 [tasks.test-rust]
 description = "Run the Rust test suite"
@@ -20,6 +20,7 @@ run = "cargo test --all-targets"
 
 [tasks.test-python]
 description = "Run the Python adapter tests with coverage (100% minimum)"
+dir = "adapters/python"
 run = "uv run pytest -q --cov --cov-report=term-missing:skip-covered"
 
 [tasks.test]
@@ -34,6 +35,6 @@ run = "cargo deny check"
 description = "Fail when more than 3% of the Rust or Python source lines are duplicated"
 run = [
   "npx --yes jscpd@5.4.3 --format rust --threshold 3 --fail-on-empty src",
-  # Add --fail-on-empty once python/raison_adapter/ grows past jscpd's 50-token minimum.
-  "npx --yes jscpd@5.4.3 --format python --threshold 3 python/raison_adapter",
+  # Add --fail-on-empty once adapters/python/raison_adapter/ grows past jscpd's 50-token minimum.
+  "npx --yes jscpd@5.4.3 --format python --threshold 3 adapters/python/raison_adapter",
 ]

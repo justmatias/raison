@@ -18,7 +18,7 @@ updates:
       include: 'scope'
 
   - package-ecosystem: 'uv'
-    directory: '/'
+    directory: '/adapters/python'
     schedule:
       interval: 'weekly'
     cooldown:

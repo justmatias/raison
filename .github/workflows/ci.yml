@@ -68,7 +68,7 @@ jobs:
       # them, so the cache key names the exact version.
       - name: Read the exact Python version
         id: python
-        run: echo "version=$(uv run --no-sync python -c 'import platform; print(platform.python_version())')" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(python -c 'import platform; print(platform.python_version())')" >> "$GITHUB_OUTPUT"
 
       - name: Cache the pre-commit hook environments
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -87,8 +87,8 @@ jobs:
       - name: Run pylint and mypy on all files
         if: matrix.python-version != '3.12'
         run: |
-          uv run pre-commit run pylint --all-files
-          uv run pre-commit run mypy --all-files
+          pre-commit run pylint --all-files
+          pre-commit run mypy --all-files
 
       - name: Check code duplication
         if: matrix.python-version == '3.12'
@@ -103,8 +103,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup environment
-        uses: ./.github/actions/setup-env
+      - name: Install toolchain with mise
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - name: Cache the locked pack sources
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -113,7 +113,7 @@ jobs:
           key: rulepack-sources-${{ hashFiles('rulepack.lock') }}
 
       - name: Run rulepack lint
-        run: uv run rulepack lint
+        run: rulepack lint
 
   tests-python:
     name: Tests (Python ${{ matrix.python-version }})
@@ -166,10 +166,10 @@ jobs:
       - name: Run cargo-deny
         run: mise run deny
 
-      # Audit what uv.lock pins. `uvx pip-audit --local` would audit pip-audit's
-      # own isolated environment instead of the project's dependencies.
-      - name: Run pip-audit on the locked Python dependencies
+      # Audit what adapters/python/uv.lock pins. `uvx pip-audit --local` would
+      # audit pip-audit's own isolated environment instead of the project's dependencies.
+      - name: Run pip-audit on the locked Python adapter dependencies
         run: |
           requirements="$RUNNER_TEMP/requirements-audit.txt"
-          uv export --frozen --all-groups --no-emit-project --format requirements-txt -o "$requirements"
-          uv run --frozen --only-group audit pip-audit -r "$requirements" --disable-pip --require-hashes
+          uv export --directory adapters/python --frozen --all-groups --no-emit-project --format requirements-txt -o "$requirements"
+          uv run --directory adapters/python --frozen --only-group audit pip-audit -r "$requirements" --disable-pip --require-hashes
