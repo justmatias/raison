@@ -108,13 +108,13 @@ jobs:
       - name: Review ownership
         run: ael vet
 
-      # Lists removed rules, re-pins and new dependencies, which the check does
-      # not fail on.
-      - name: Summarize the spec changes for review
+      # Fails on a removed or loosened promise, which the check passes, and lists
+      # re-pins and new dependencies for review.
+      - name: Review the spec changes
         if: ${{ !cancelled() && env.BASE_COMMIT != '' }}
         # bash sets pipefail, so a crash in ael diff fails the step.
         shell: bash
-        run: ael diff --base "$BASE_COMMIT" HEAD | tee -a "$GITHUB_STEP_SUMMARY"
+        run: ael diff --fail-on-breaking --base "$BASE_COMMIT" HEAD | tee -a "$GITHUB_STEP_SUMMARY"
 
   rulepack:
     name: Rulepack lint
