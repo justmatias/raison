@@ -3,7 +3,8 @@ python = "3.12"
 uv = "0.13.17"
 node = "24"
 cargo-deny = "0.22.3"
-pre-commit = "4.7.0"
+# Use pipx (uv tool) instead of the pre-commit.pyz zipapp, which bundles an older nodeenv on Linux.
+"pipx:pre-commit" = "4.7.0"
 "pipx:rulepack" = "0.57.0"
 
 [settings]
