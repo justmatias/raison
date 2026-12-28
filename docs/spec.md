@@ -24,8 +24,10 @@ enforces it in one deterministic CI pass — with **no LLM** and **no source rew
 with **repo-wide ceilings** in `raison.toml`.
 
 1. **Declare every protection once (`behaviors.toml`).** Each test function binds 1-to-1 to a
-   plain-English behavior, its target source module(s), and its execution layer (`unit`, `tool`, or
-   `cli`), sorted by target module so related behaviors sit adjacent in PR diffs.
+   plain-English behavior, its target source module(s), and its execution layer — `unit` (0
+   subprocesses in `call`), `tool` (external subprocesses like `git`/`ast-grep` in `call`; fixture
+   tool setup exempt), or `cli` (launches project CLI in `call` or a depended-on fixture) — sorted
+   by target module so related behaviors sit adjacent in PR diffs.
 2. **Verify every link by tracing (`raison check`).** One traced pytest run (`sys.monitoring` +
    child-process shim) verifies bindings, skips/deselections, in-function target liveness, exact
    execution layers, and canonical ordering.
@@ -91,15 +93,15 @@ max-cases = 700
 ## Why this direction (evidence)
 
 Five CI experiments on `justmatias/rulepack` tested draft 8 and deterministic alternatives before
-settling on Option C:
+settling on Option C (nearly all labels came from blind multi-model agents, not the owner):
 
 | Experiment | Result | Takeaway |
 |---|---|---|
 | **1. Mechanical breaks (Lite + wider)** | 32.6%–36.6% precision (target 85%); 26/31 false alarms proven by execution | Missing a unique mechanical break does not prove redundancy |
 | **2. Author-supplied bug patches** | 55.6% precision with 3 LLM judges; 7/15 redundant tests passed verification | Gameable in deterministic CI without an LLM judge |
 | **3. Whole-suite `audit`** | Suggested deleting 60% of the suite at 67% precision | Same blind spot as Lite; unsafe to apply |
-| **4. Option B heuristics & trace mechanics** | Per-PR caps blocked 11% of bloated PRs vs. 0%–40% clean; overlap/churn failed on `#679` and PR `#720`. Confirmed: 44.7 s median trace, 156× `unit`/`tool`/`cli` speed split, 0%–4.9% estimated refactor target breakage, 1.05× → 2.08× ratio drift | Drop per-PR/overlap heuristics; keep repo-wide ceilings + `sys.monitoring` tracing |
-| **5. Option A / C registry & blind agents** | ~52 s median verification; median 2–4 entries/PR; diligent agent hit 88.9% precision / 80.0% recall; gaming agent passed CI 5/5 and blind diff-only review caught 60% | Registry + tracing work cleanly; pair with `[ceilings]` + `CODEOWNERS` to bound gaming |
+| **4. Option B heuristics & trace mechanics** | Per-PR caps blocked 11% of bloated PRs vs. 0%–40% clean; overlap/churn failed on `#679` and PR `#720`. Tracing: 44.7 s median, 156× `unit` vs. `cli` speed split, 0%–4.9% estimated refactor breakage, 1.05× → 2.08× ratio drift | Drop per-PR/overlap heuristics; keep repo-wide ceilings + `sys.monitoring` tracing |
+| **5. Option A / C registry & blind agents** | ~52 s median verification; median 2–4 entries/PR; diligent agent hit 88.9% precision / 80.0% recall; gaming agent passed CI 5/5 and blind diff-only LLM review caught 60% at 60% precision | Registry + tracing work; anti-gaming unproven (ceilings were not exercised), so Option C adds `[ceilings]` + `CODEOWNERS` |
 
 ## Known trade-offs
 
