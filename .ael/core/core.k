@@ -5,8 +5,8 @@ import ael.ref
 ael.Interface("language") {
     title = "Language seam"
     mechanism = "plugin"
-    statement = "A language crate supplies source and test line counting, index-file recognition, harness notices, test ID parsing and default behavior names."
-    description = "Defined in crates/raison-core/src/lang.rs. Line counts exclude ignore-tests. An index file only re-exports or groups other modules, such as Python's __init__.py, and raison init avoids it as a target. Parsing splits a test ID into its file, enclosing groups such as classes, and test name."
+    statement = "A language crate supplies index-file recognition, harness notices, test ID parsing and default behavior names."
+    description = "Defined in crates/raison-core/src/lang.rs. An index file only re-exports or groups other modules, such as Python's __init__.py, and raison init avoids it as a target. Parsing splits a test ID into its file, enclosing groups such as classes, and test name."
 }
 
 ael.Interface("trace_format") {

@@ -12,7 +12,7 @@ Coding agents add tests far more often than they remove them, duplicate tests ac
 
 1. **Behavior registry (`.raison/behaviors.toml`):** every test function binds 1-to-1 to a plain-English behavior, its target source module(s), and its execution layer (`unit`, `tool`, or `cli`), sorted by target module so related behaviors sit adjacent in PR diffs.
 2. **Single-pass trace verification:** attach the tracer plugin to your existing test run (`pytest --raison-trace=.raison/traces/trace.json`) so tests run only once; `raison check --trace .raison/traces/trace.json` then verifies bindings, orphans, skips/deselections, in-function target liveness, exact layer honesty, and canonical ordering in milliseconds.
-3. **Repo-wide ceilings (`.raison/raison.toml`):** caps `cli` behaviors, unverified behaviors, total behaviors, total cases, and optional test-to-source ratio so the suite cannot drift silently. In CI they come from `merge-base`, so a pull request cannot exceed a ceiling and raise it at once.
+3. **Repo-wide ceilings (`.raison/raison.toml`):** caps `cli` behaviors, unverified behaviors, total behaviors, and total cases so the suite cannot drift silently. In CI they come from `merge-base`, so a pull request cannot exceed a ceiling and raise it at once.
 
 ```toml
 [behaviors."booking.pricing.rejects_zero_nights"]

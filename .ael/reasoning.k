@@ -74,9 +74,9 @@ ael.Decision("raison_folder") {
 
 ael.Decision("strict_initial_ratchet") {
     title = "Init scaffolds a strict ceiling ratchet"
-    statement = "raison init sets every count ceiling to the exact observed count and declares every existing skip, deselection and empty target."
-    description = "The count ceilings are max-cli-behaviors, max-unverified-behaviors, max-behaviors and max-cases; max-test-source-ratio stays opt-in. Init selects up to 2 high-IDF source targets sorted by (is_index_file, doc_freq, path), where interface.language recognizes index files. It disambiguates colliding summaries via enclosing group, file stem then numeric suffix, taking the first two from interface.language. It emits deselected=true or allow-skip for fully or partially deselected or skipped tests, plus no-target-reason when zero source functions ran."
-    rationale = "An immediate raison check on the same trace (or a fresh trace on the same machine) after raison init passes with zero errors, enforces a clear 1-in-1-out ratchet from day one with no magic headroom numbers, and avoids noisy ratio failures on small or shrinking repos."
+    statement = "raison init sets every ceiling to the exact observed count and declares every existing skip, deselection and empty target."
+    description = "The ceilings are max-cli-behaviors, max-unverified-behaviors, max-behaviors and max-cases. Init selects up to 2 high-IDF source targets sorted by (is_index_file, doc_freq, path), where interface.language recognizes index files. It disambiguates colliding summaries via enclosing group, file stem then numeric suffix, taking the first two from interface.language. It emits deselected=true or allow-skip for fully or partially deselected or skipped tests, plus no-target-reason when zero source functions ran."
+    rationale = "An immediate raison check on the same trace (or a fresh trace on the same machine) after raison init passes with zero errors, and enforces a clear 1-in-1-out ratchet from day one with no magic headroom numbers."
     governs = [ref.component("registry"), ref.component("config"), ref.component("engine").operation("init")]
     motivated_by = [ref.requirement("adopt_existing_suite"), ref.requirement("bounded_suite"), ref.constraint("no_silent_bypasses")]
 }
@@ -97,7 +97,7 @@ ael.Decision("base_ceilings_only") {
 ael.Decision("base_delta_exemptions") {
     title = "Exempt changes that add no drift"
     statement = "With --base, a change passes a ceiling that base already exceeds when it does not increase the count."
-    description = "max-test-source-ratio also passes when source_net<0 and test_net<=0. The base count for max-unverified-behaviors covers base entries that already declare deselected=true, allow-skip or an excluding platforms list and whose test is still present with zero executed cases."
+    description = "The base count for max-unverified-behaviors covers base entries that already declare deselected=true, allow-skip or an excluding platforms list and whose test is still present with zero executed cases."
     rationale = "Avoids deadlocking refactors or parallel merges, prevents inflating the base unverified count by adding skips on the PR, and lets pre-push (raison check --trace <file> --base origin/main) pass when main is temporarily over ceiling."
     governs = [ref.component("repo"), ref.component("verifier")]
     motivated_by = [ref.requirement("bounded_suite"), ref.constraint("no_silent_bypasses")]

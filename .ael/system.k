@@ -58,7 +58,7 @@ ael.Component("repo") {
 
 ael.Component("lang") {
     title = "Language interface"
-    statement = "Defines the language seam and its shared line-count, index-file, harness-notice, test-ID and behavior-naming types."
+    statement = "Defines the language seam and its shared index-file, harness-notice, test-ID and behavior-naming types."
     description = "crates/raison-core/src/lang.rs"
     parent = ref.component("core")
 }

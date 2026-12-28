@@ -34,9 +34,9 @@ source rewriting** — paired with **repo-wide ceilings** in `.raison/raison.tom
    verifies bindings, skips/deselections, in-function target liveness, exact execution layers, and
    canonical ordering without spawning a test runner.
 3. **Cap drift and slow-test cost (`[ceilings]`).** Repo-wide ceilings on `cli` behaviors,
-   unverified behaviors, total behaviors, total cases, and optional test-to-source ratio live in
-   `raison.toml` (enforced from `merge-base` in CI). Once at a ceiling, an agent must consolidate,
-   remove a stale test, or move a slow CLI test down to `unit`/`tool`.
+   unverified behaviors, total behaviors, and total cases live in `raison.toml` (enforced from
+   `merge-base` in CI). Once at a ceiling, an agent must consolidate, remove a stale test, or move a
+   slow CLI test down to `unit`/`tool`.
 
 ## Commands
 
@@ -89,7 +89,6 @@ max-cli-behaviors = 80
 max-unverified-behaviors = 4
 max-behaviors = 500
 max-cases = 700
-# max-test-source-ratio = 2.0
 ```
 
 ## Scope

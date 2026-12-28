@@ -9,7 +9,7 @@ ael.Requirement("reason_for_each_test") {
 
 ael.Requirement("bounded_suite") {
     title = "A suite that cannot drift"
-    statement = "Repo-wide ceilings cap cli behaviors, unverified behaviors, total behaviors, total cases and, optionally, the test-to-source line ratio."
+    statement = "Repo-wide ceilings cap cli behaviors, unverified behaviors, total behaviors and total cases."
     description = "At a ceiling, an author consolidates tests, removes a stale one or moves a slow cli test down to unit or tool."
 }
 
