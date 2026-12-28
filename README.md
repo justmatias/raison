@@ -2,7 +2,7 @@
 
 Every test needs a reason to exist. The name comes from "raison d'être".
 
-> No tool code yet. See [docs/spec.md](docs/spec.md) for the design overview, [`.ael/`](.ael/README.md) for the architecture spec, and GitHub issues `#27`–`#38` for the MVP build plan.
+> No tool code yet. See [docs/spec.md](docs/spec.md) for the design overview, [`.ael/`](.ael/README.md) for the architecture spec, and GitHub issues `#27`–`#38` for the MVP build plan. The first version targets Python 3.12+ and pytest; other languages can plug in later.
 
 ## Why
 
@@ -12,7 +12,7 @@ Coding agents add tests far more often than they remove them, duplicate tests ac
 
 1. **Behavior registry (`behaviors.toml`):** every test function binds 1-to-1 to a plain-English behavior, its target source module(s), and its execution layer (`unit`, `tool`, or `cli`), sorted by target module so related behaviors sit adjacent in PR diffs.
 2. **Single-pass trace verification:** attach the tracer plugin to your existing test run (`pytest --raison-trace=.raison/trace.json`) so tests run only once; `raison check --trace .raison/trace.json` then verifies bindings, orphans, skips/deselections, in-function target liveness, exact layer honesty, and canonical ordering in milliseconds.
-3. **Repo-wide ceilings (`raison.toml`):** caps `cli` behaviors, unverified behaviors, total behaviors, total cases, and optional test-to-source ratio from `merge-base` in CI so the suite cannot drift silently.
+3. **Repo-wide ceilings (`raison.toml`):** caps `cli` behaviors, unverified behaviors, total behaviors, total cases, and optional test-to-source ratio so the suite cannot drift silently. In CI they come from `merge-base`, so a pull request cannot exceed a ceiling and raise it at once.
 
 ```toml
 [behaviors."booking.pricing.rejects_zero_nights"]
@@ -27,12 +27,18 @@ layer = "unit"
 | Command | Purpose |
 |---|---|
 | `pytest --raison-trace=<file>` | Run your test suite once and emit a versioned trace JSON file |
-| `raison init --trace <file>` | Scaffold `raison.toml` and `behaviors.toml` from a trace file |
+| `raison init --trace <file>` | Scaffold `raison.toml` and `behaviors.toml` from a trace file; needs `--force` to overwrite them |
 | `raison fmt` | Sort `behaviors.toml` into canonical target-grouped order |
 | `raison trace --trace <file>` | Print traced targets, execution layer, and runtime per test |
-| `raison check --trace <file>` | Verify registry, liveness, layers, ordering, and ceilings (`0` pass, `1` violations, `2` unjudgeable) |
+| `raison check --trace <file>` | Verify registry, liveness, layers, ordering, and ceilings |
+
+Exit codes: `0` pass, `1` check violations, `2` refused request or unjudgeable run, such as a failing suite or an invalid trace.
 
 `raison check` never modifies or deletes tests automatically — it reports each violation and what clears it so the author (agent or human) decides what to consolidate or remove.
+
+## What it cannot judge
+
+raison cannot tell whether a summary is honest, two live tests are duplicates, or one test crams in unrelated assertions. Tight ceilings limit the damage, and owners should review changes to `behaviors.toml`, `raison.toml`, `conftest.py` and `.github/workflows/` through `CODEOWNERS`.
 
 ## Contributing
 
