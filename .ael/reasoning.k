@@ -6,29 +6,36 @@ ael.Decision("cargo_crate_isolation") {
     statement = "The core, each language, the catalog and the binary are separate Cargo crates."
     rationale = "A new language then needs no change to the core or the binary."
     governs = [ref.component("core"), ref.component("lang_crates"), ref.component("langs"), ref.component("cli")]
+    motivated_by = [ref.requirement("pluggable_languages")]
 }
 
 ael.Decision("thin_runtime") {
-    title = "Keep the runtime plugin thin"
-    statement = "A language's runtime plugin reads only tracing config keys from raison.toml (or defaults on onboarding), runs pytest collection, ignore/narrowing guards, lifecycle hooks, sys.monitoring tracing, fixture/subprocess shims and xdist shard merging, and writes the merged versioned trace JSON file."
+    title = "Keep runtime plugins thin"
+    statement = "A language's runtime plugin only records the test run and writes the trace file, and never reads the registry or judges a test."
+    description = "It reads only tracing config keys from raison.toml (or defaults on onboarding) and runs test-runner collection, ignore/narrowing guards, lifecycle hooks, in-function tracing, fixture/subprocess shims and worker shard merging."
     rationale = "Registry parsing, formatting, scaffolding, verification and ceiling checks then have one owner in Rust."
-    governs = [ref.component("python_runtime")]
+    governs = [ref.component("lang_crates")]
+    motivated_by = [ref.requirement("pluggable_languages")]
 }
 
 ael.Decision("pure_decision_modules") {
     title = "Keep decisions pure"
-    statement = "Trace JSON parsing, registry parsing and formatting, registry diffing, verification and report rendering take values and do no I/O."
-    rationale = "Tests can then verify binding, orphan, skip, liveness, layer, ordering and ceiling checks deterministically without Git, Python or the clock."
-    governs = [ref.component("trace"), ref.component("registry"), ref.component("diff"), ref.component("verifier"), ref.component("report")]
+    statement = "Config parsing and base-ceiling merging, trace JSON parsing, registry parsing and formatting, registry diffing, verification and report rendering take values and do no I/O."
+    rationale = "Tests can then verify config, binding, orphan, skip, liveness, layer, ordering and ceiling checks deterministically without Git, Python or the clock."
+    governs = [ref.component("config"), ref.component("trace"), ref.component("registry"), ref.component("diff"), ref.component("verifier"), ref.component("report")]
     motivated_by = [ref.constraint("no_llm")]
 }
 
 ael.Decision("trace_verified_registry") {
-    title = "Verify a behavior registry from a trace file"
-    statement = "raison verifies every test in a versioned trace JSON file against behaviors.toml and caps drift with repo-wide [ceilings], emitting strictly binary pass/fail verdicts without line-overlap hints."
+    title = "Verify the registry from a trace"
+    statement = "raison verifies every traced test against behaviors.toml, caps drift with repo-wide [ceilings] and gives only binary verdicts, without line-overlap hints."
     rationale = "Five CI experiments on rulepack disproved mechanical break search, per-PR growth gates and line-containment hints (1.000 vs 1.000 on issue #679 / audit) while confirming single-pass tracing (~45-80 s) and 156x unit-vs-cli cost gaps."
     governs = [ref.component("core"), ref.component("trace"), ref.component("registry"), ref.component("verifier"), ref.component("report")]
-    motivated_by = [ref.requirement("reason_for_each_test"), ref.requirement("actionable_report"), ref.constraint("no_llm"), ref.constraint("blocking_check")]
+    motivated_by = [
+        ref.requirement("reason_for_each_test"), ref.requirement("bounded_suite"), ref.requirement("actionable_report")
+        ref.constraint("no_llm"), ref.constraint("blocking_check")
+    ]
+    assumes = [ref.assumption("reviewed_policy_files")]
     rejected_alternatives = {
         inline_break_switching = "Absence of a unique mechanical break reached only 32.6%-36.6% actionable precision and whole-suite audit flagged 60% of tests at 67% precision."
         author_bug_patches = "Author-supplied bug patches were gameable in deterministic CI and hit only 55.6% precision with LLM judges."
@@ -38,10 +45,11 @@ ael.Decision("trace_verified_registry") {
 }
 
 ael.Decision("function_level_registry_contract") {
-    title = "Function-level bindings, module targets and canonical order"
-    statement = "behaviors.toml binds at test-function level (file.py::fn or file.py::TestClass::fn) with required cases=N when N>1 (skipped for collection-skipped files), defaults to repo-relative POSIX module targets (optional path:qualname), takes target union and max layer across executed cases, requires unique normalized summaries, keeps ceilings out of behaviors.toml, and enforces canonical sort order (targets[0] or '~', behavior_id)."
+    title = "Bind test functions to modules"
+    statement = "behaviors.toml binds each test function to repo-relative module targets and keeps its entries in canonical target order."
+    description = "A test is file.py::fn or file.py::TestClass::fn, with cases=N required when N>1 (skipped for collection-skipped files). Targets are POSIX paths, optionally path:qualname. raison takes the target union and the highest layer (unit < tool < cli) across executed cases. Normalized summaries are unique, ceilings stay out of behaviors.toml, and entries sort by (targets[0] or '~', behavior_id)."
     rationale = "Function bindings avoid positional parametrize ID drift, module targets keep refactor breakage low (0%-4.9% estimated across 5 rulepack refactors), and target-grouped canonical order puts sibling behaviors adjacent in diffs."
-    governs = [ref.component("registry"), ref.component("verifier")]
+    governs = [ref.component("registry"), ref.component("verifier"), ref.interface("registry_format")]
     motivated_by = [ref.requirement("reason_for_each_test"), ref.constraint("no_silent_bypasses")]
     rejected_alternatives = {
         default_per_case_bindings = "Positional pytest IDs like [case0] shift on insertion and cause spurious orphans."
@@ -51,43 +59,45 @@ ael.Decision("function_level_registry_contract") {
 
 ael.Decision("strict_initial_ratchet") {
     title = "Init scaffolds a strict ceiling ratchet"
-    statement = "raison init selects up to 2 high-IDF source targets sorted by (is_init_file, doc_freq, path) (preferring non-__init__ files), disambiguates colliding summaries via class name, file stem then numeric suffix, emits deselected=true or allow-skip (plus no-target-reason when zero source functions ran) for partial/full deselected, skipped or empty-target tests, and sets max-cli-behaviors, max-unverified-behaviors, max-behaviors and max-cases to exact observed counts while leaving max-test-source-ratio opt-in."
-    rationale = "An immediate raison check after raison init passes with zero errors on the same machine, enforces a clear 1-in-1-out ratchet from day one with no magic headroom numbers, and avoids noisy ratio failures on small or shrinking repos."
-    governs = [ref.component("registry"), ref.component("config")]
-    motivated_by = [ref.constraint("no_silent_bypasses")]
-}
-
-ael.Decision("runtime_monitoring_tracing") {
-    title = "Trace with sys.monitoring and single-pass collection"
-    statement = "The Python pytest11 plugin activates on --raison-trace=<file>, traces in-function execution via Python 3.12+ sys.monitoring and child sitecustomize.py shims injected in pytest_configure, hooks pytest_collection_modifyitems, pytest_deselected and pytest_collectreport in the same run, flags effective ignore options outside ignore-tests and narrowed test invocations, tracks active fixture stacks plus FixtureRequest.getfixturevalue dependencies, and merges xdist worker shards into one deterministic trace JSON file."
-    rationale = "Single-pass collection sees addopts/PYTEST_ADDOPTS filters, in-function tracing avoids import-order noise across xdist workers, fixture-dependency tracking makes setup CLI attribution deterministic, and controller-side merging yields one self-contained trace artifact."
-    governs = [ref.component("python_runtime")]
-    motivated_by = [ref.invariant("user_tree_never_mutated"), ref.invariant("deterministic_attribution"), ref.constraint("no_silent_bypasses")]
-    assumes = [ref.assumption("python_312_monitoring")]
-    rejected_alternatives = {
-        source_rewriting_scratch_pool = "Rewriting source files in scratch copies added complexity for break switching that Option C does not use."
-        separate_collect_only_pass = "Running pytest --collect-only -q missed -m/-k and --ignore filters configured in addopts."
-    }
+    statement = "raison init sets every count ceiling to the exact observed count and declares every existing skip, deselection and empty target."
+    description = "The count ceilings are max-cli-behaviors, max-unverified-behaviors, max-behaviors and max-cases; max-test-source-ratio stays opt-in. Init selects up to 2 high-IDF source targets sorted by (is_index_file, doc_freq, path), where interface.language recognizes index files. It disambiguates colliding summaries via class name, file stem then numeric suffix. It emits deselected=true or allow-skip for fully or partially deselected or skipped tests, plus no-target-reason when zero source functions ran."
+    rationale = "An immediate raison check on the same trace (or a fresh trace on the same machine) after raison init passes with zero errors, enforces a clear 1-in-1-out ratchet from day one with no magic headroom numbers, and avoids noisy ratio failures on small or shrinking repos."
+    governs = [ref.component("registry"), ref.component("config"), ref.component("engine").operation("init")]
+    motivated_by = [ref.requirement("adopt_existing_suite"), ref.requirement("bounded_suite"), ref.constraint("no_silent_bypasses")]
 }
 
 ael.Decision("base_ceilings_only") {
-    title = "Read only [ceilings] from merge-base with delta exemptions"
-    statement = "Under --base <ref> --base-config, raison loads only [ceilings] from merge-base(<ref>, HEAD):raison.toml and all other keys from the working tree (falling back to PR ceilings with a notice when raison.toml is absent on base; rejecting --base-config without --base with exit 2); whenever --base <ref> is set, PRs pass an already-exceeded ceiling on delta<=0 and pass max-test-source-ratio when source_net<0 and test_net<=0. Base max-unverified-behaviors counts base entries already declaring deselected=true, allow-skip or an excluding platforms list whose test is still present with zero executed cases."
-    rationale = "Prevents a PR from exceeding and raising a ceiling at once without deadlocking refactors, first-PR onboarding or parallel merges, prevents inflating the base unverified count by adding skips on the PR, and lets pre-push (raison check --trace <file> --base origin/main) pass when main is temporarily over ceiling."
+    title = "Read only ceilings from merge-base"
+    statement = "Under --base-config, raison reads only [ceilings] from the merge-base raison.toml and every other key from the working tree."
+    description = "The merge-base is merge-base(<ref>, HEAD) for --base <ref>, and --base-config without --base exits 2. When raison.toml is absent on base, raison uses the pull request's ceilings and prints a notice."
+    rationale = "Prevents a PR from exceeding and raising a ceiling at once without deadlocking refactors or first-PR onboarding."
     governs = [ref.component("config"), ref.component("repo"), ref.component("verifier")]
-    motivated_by = [ref.constraint("blocking_check"), ref.constraint("no_silent_bypasses")]
+    motivated_by = [ref.requirement("bounded_suite"), ref.constraint("blocking_check"), ref.constraint("no_silent_bypasses")]
+    assumes = [ref.assumption("reviewed_policy_files")]
     rejected_alternatives = {
         full_base_config = "Reading source, tests, ignore-tests or cli-commands from base deadlocks PRs that restructure paths or rename commands."
     }
 }
 
+ael.Decision("base_delta_exemptions") {
+    title = "Exempt changes that add no drift"
+    statement = "With --base, a change passes a ceiling that base already exceeds when it does not increase the count."
+    description = "max-test-source-ratio also passes when source_net<0 and test_net<=0. The base count for max-unverified-behaviors covers base entries that already declare deselected=true, allow-skip or an excluding platforms list and whose test is still present with zero executed cases."
+    rationale = "Avoids deadlocking refactors or parallel merges, prevents inflating the base unverified count by adding skips on the PR, and lets pre-push (raison check --trace <file> --base origin/main) pass when main is temporarily over ceiling."
+    governs = [ref.component("repo"), ref.component("verifier")]
+    motivated_by = [ref.requirement("bounded_suite"), ref.constraint("no_silent_bypasses")]
+}
+
 ael.Decision("decoupled_trace_file") {
-    title = "Decouple test execution via a versioned trace file"
-    statement = "Users run their own test command once with the language tracer plugin (pytest --raison-trace=<file>) and pass the emitted versioned trace JSON file to raison init, trace and check; raison never spawns or wraps a test runner."
-    rationale = "Avoids double CI test runs, works natively inside existing uv/poetry/tox/nox/Docker environments without virtualenv injection, keeps raison-core pure and fast, and lets new languages plug in by emitting the same trace JSON format."
-    governs = [ref.interface("trace_format"), ref.component("trace"), ref.component("python_runtime")]
+    title = "Decouple execution through a trace file"
+    statement = "Users run their own test command once with a tracer plugin and pass the trace file to raison, which never spawns or wraps a test runner."
+    description = "For Python the command is pytest --raison-trace=<file>. raison init, trace and check read the same file."
+    rationale = "Avoids double CI test runs, works natively inside existing language toolchains and containers without runtime injection, keeps raison-core pure and fast, and lets new languages plug in by emitting the same trace JSON format."
+    governs = [ref.interface("trace_format"), ref.component("trace"), ref.component("lang_crates")]
+    motivated_by = [ref.requirement("pluggable_languages")]
+    assumes = [ref.assumption("fresh_ci_trace")]
     rejected_alternatives = {
-        wrapped_test_command = "Invoking test-command from Rust forced double CI runs or replacing existing pytest steps, complicated cross-OS virtualenv/plugin injection, and coupled raison-core to process orchestration."
+        wrapped_test_command = "Invoking test-command from Rust forced double CI runs or replacing existing test steps, complicated cross-OS runtime/plugin injection, and coupled raison-core to process orchestration."
     }
 }
 
@@ -96,4 +106,25 @@ ael.Decision("manifests_in_language_crates") {
     statement = "A language's runtime manifest and lockfile live in its crate, never at the repository root."
     rationale = "The root then holds only the Cargo workspace and repo-wide tooling."
     governs = [ref.component("lang_crates")]
+}
+
+ael.Tradeoff("deterministic_verdicts_vs_semantic_judgment") {
+    title = "Deterministic verdicts versus semantic judgment"
+    statement = "Judging tests only from traces and declarations keeps verdicts reproducible but leaves redundancy and honest summaries to human review."
+    description = "Tight ceilings, canonical target-grouped diffs and CODEOWNERS limit gaming. Complexity linters and registry review limit assertion cramming. Target liveness catches moved or removed code but not live duplicates: 16 of the 17 tests deleted in rulepack PR #720 still had live targets."
+    rationale = "In the rulepack experiments a gaming agent passed CI 5 out of 5 times, and a blind LLM review of the diffs caught 60% of those cases at 60% precision."
+    via = [ref.component("verifier")]
+    sides = [
+        ael.TradeoffSide {
+            item = ref.constraint("no_llm")
+            direction = "improves"
+            explanation = "The same trace, registry and configuration always give the same verdict."
+        }
+        ael.TradeoffSide {
+            item = ref.requirement("reason_for_each_test")
+            direction = "degrades"
+            explanation = "Live duplicates, invented summaries and unrelated assertions crammed into one test all pass while the suite is below its ceilings."
+        }
+    ]
+    assumes = [ref.assumption("reviewed_policy_files")]
 }
