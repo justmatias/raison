@@ -41,7 +41,7 @@ ael.Constraint("blocking_check") {
     title = "Block violations and refuse unjudgeable runs"
     category = "policy"
     statement = "raison check exits 0 when every check passes, 1 on any violation, and 2 without registry verdicts when it cannot judge the run."
-    description = "Violations cover binding, orphan, skip, liveness, layer, ordering and ceiling checks. A run is unjudgeable when any test fails or errors (including strict unexpected passes), flags, TOML or trace JSON are invalid or unsupported, effective test-runner ignore filters hide tests outside ignore-tests, the test invocation narrows collection to a subset of tests, or the self-check traces zero source functions on executed tests."
+    description = "Violations cover binding, orphan, skip, liveness, layer, ordering and ceiling checks. A run is unjudgeable when any test fails or errors (including strict unexpected passes), flags, working-tree TOML or trace JSON are invalid or unsupported, effective test-runner ignore filters hide tests outside ignore-tests, the test invocation narrows collection to a subset of tests, or the self-check traces zero source functions on executed tests."
     scope = [ref.component("core"), ref.component("cli"), ref.component("lang_crates")]
 }
 

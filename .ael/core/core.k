@@ -13,7 +13,8 @@ ael.Interface("trace_format") {
     title = "Versioned trace file protocol"
     mechanism = "format"
     statement = "A language tracer plugin emits one versioned JSON file that raison-core parses without invoking any test runner."
-    description = "The file carries the OS that ran the tests, pre-deselection counts, collection-skipped files, ignore and narrowing errors, per-case outcomes, reached in-function targets, observed layers and durations. raison refuses an unsupported schema version and exits 2. Defined in crates/raison-core/src/trace.rs and implemented by each language's runtime tracer plugin."
+    compatibility = "None promised before raison 1.0."
+    description = "The file carries the OS that ran the tests, the tracing settings the run used, pre-deselection counts, collection-skipped files, ignore and narrowing errors, per-case outcomes, reached in-function targets, observed layers and durations. raison refuses an unsupported schema version and exits 2. Defined in crates/raison-core/src/trace.rs and implemented by each language's runtime tracer plugin."
 }
 
 ael.Interface("registry_format") {
@@ -37,14 +38,14 @@ ael.Invariant("user_tree_never_mutated") {
     category = "safety"
     statement = "raison writes only its own files in .raison/, and only through init and fmt, and a tracer plugin writes only the requested trace file."
     description = "check and trace write no repository file, fmt writes only behaviors.toml, and init writes raison.toml, behaviors.toml and .raison/.gitignore. Init refuses to overwrite existing files without --force and never edits the root .gitignore. A tracer removes its temporary shards and child-process shims on exit. Tracing uses runtime instrumentation with no source rewriting or scratch-copy mutation pool."
-    scope = [ref.component("core"), ref.component("lang_crates")]
+    scope = [ref.component("core"), ref.component("cli"), ref.component("lang_crates")]
 }
 
 ael.Invariant("in_function_liveness") {
     title = "Only executed functions count"
     category = "consistency"
     statement = "A target counts as reached only when a test's call phase executes code inside one of its functions or methods."
-    description = "Module-level import code, class bodies and fixture setup or teardown never count, so an import alone cannot keep a behavior alive."
+    description = "Functions that child processes run during the call phase count. Module-level import code, class bodies and fixture setup or teardown, including the child processes they start, never count, so an import alone cannot keep a behavior alive."
     scope = [ref.component("lang_crates")]
 }
 
@@ -52,7 +53,7 @@ ael.Invariant("observed_layers") {
     title = "Layers come from observed processes"
     category = "consistency"
     statement = "A test is cli when it or a fixture it depends on launches the project CLI, tool when its call phase starts any other subprocess, and unit otherwise."
-    description = "Fixtures count in every scope, static or dynamic. An external tool started during fixture setup does not raise the layer."
+    description = "A subprocess launches the project CLI when it runs a function under source or its command matches cli-commands. Fixtures count in every scope, static or dynamic, and a CLI launch in a fixture raises the layer without adding targets. An external tool started during fixture setup does not raise the layer."
     scope = [ref.component("lang_crates")]
 }
 
