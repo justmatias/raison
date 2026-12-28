@@ -20,8 +20,8 @@ ael.Requirement("adopt_existing_suite") {
 
 ael.Requirement("pluggable_languages") {
     title = "Plug in a target language"
-    statement = "A new target language needs one language crate and one test-runner tracer, with no change to core verification."
-    description = "The crate implements interface.language and is registered in the language catalog. The tracer emits interface.trace_format."
+    statement = "A new target language needs a language crate, a tracer for its test runner and a catalog entry, with no change to core or CLI code."
+    description = "The crate implements interface.language. The tracer emits interface.trace_format, and each further test runner needs its own tracer."
 }
 
 ael.Requirement("actionable_report") {

@@ -5,7 +5,7 @@ import ael.ref
 ael.Component("lang_python") {
     title = "Python language crate"
     statement = "Implements the language seam for Python and pytest, and houses the pytest runtime plugin."
-    description = "crates/raison-lang-python/; counts physical .py lines, treats __init__.py as an index file, reports harness notices for conftest.py and pyproject.toml, and names behaviors from pytest node IDs."
+    description = "crates/raison-lang-python/; counts physical .py lines, treats __init__.py as an index file, reports harness notices for conftest.py and pyproject.toml, and parses pytest node IDs (file.py::fn or file.py::TestClass::fn) to name behaviors."
     parent = ref.component("lang_crates")
     implements = [ref.interface("language")]
     uses = [ref.component("core")]
