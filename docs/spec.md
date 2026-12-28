@@ -28,9 +28,12 @@ with **repo-wide ceilings** in `raison.toml`.
    subprocesses in `call`), `tool` (external subprocesses like `git`/`ast-grep` in `call`; fixture
    tool setup exempt), or `cli` (launches project CLI in `call` or a depended-on fixture) — sorted
    by target module so related behaviors sit adjacent in PR diffs.
-2. **Verify every link by tracing (`raison check`).** One traced pytest run (`sys.monitoring` +
-   child-process shim) verifies bindings, skips/deselections, in-function target liveness, exact
-   execution layers, and canonical ordering.
+2. **Verify every link from one trace (`pytest --raison-trace` + `raison check`).** You run your
+   existing test command once with the language tracer plugin attached
+   (`pytest --raison-trace=.raison/trace.json`), using `sys.monitoring` + a child-process shim to
+   emit a versioned trace file. `raison check --trace .raison/trace.json` then verifies bindings,
+   skips/deselections, in-function target liveness, exact execution layers, and canonical ordering
+   without spawning a test runner.
 3. **Cap drift and slow-test cost (`[ceilings]`).** Repo-wide ceilings on `cli` behaviors,
    unverified behaviors, total behaviors, total cases, and optional test-to-source ratio live in
    `raison.toml` (enforced from `merge-base` in CI). Once at a ceiling, an agent must consolidate,
@@ -40,13 +43,14 @@ with **repo-wide ceilings** in `raison.toml`.
 
 | Command | Purpose | Runs |
 |---|---|---|
-| `raison init` | Scaffold `raison.toml` and `behaviors.toml` from one traced run (strict ratchet ceilings) | Once on onboarding |
+| `pytest --raison-trace=<file>` | Run your test suite once with the Python tracer plugin to emit a versioned trace JSON | Existing CI test step & locally |
+| `raison init --trace <file>` | Scaffold `raison.toml` and `behaviors.toml` from a trace file (strict ratchet ceilings) | Once on onboarding |
 | `raison fmt` | Sort `behaviors.toml` into canonical target-grouped order | Locally |
-| `raison trace` | Print each test's traced targets, layer, and runtime | Locally / debugging |
-| `raison check` | Verify registry, liveness, layers, ordering, and ceilings (strictly binary pass/fail) | CI (`--base origin/main --base-config`) and pre-push (`--base origin/main`) |
+| `raison trace --trace <file>` | Print each test's traced targets, layer, and runtime from a trace file | Locally / debugging |
+| `raison check --trace <file>` | Verify registry, liveness, layers, ordering, and ceilings (strictly binary pass/fail) | CI (`--base origin/main --base-config`) and pre-push (`--base origin/main`) |
 
-Exit codes: `0` pass, `1` check violations, `2` unjudgeable run (failing tests, bad config,
-forbidden ignore filters, or failed self-check).
+Exit codes: `0` pass, `1` check violations, `2` unjudgeable run (failing tests, bad config or
+trace JSON, forbidden ignore or narrowed test invocation, or failed self-check).
 
 ## What the files look like
 
@@ -67,7 +71,6 @@ source = ["src"]
 tests = ["tests"]
 ignore-tests = ["tests/fixtures"]
 registry = "behaviors.toml"
-test-command = ["python", "-m", "pytest", "-m", "not slow"]
 cli-commands = ["mypkg"]
 
 [ceilings]
@@ -81,14 +84,17 @@ max-cases = 700
 ## Implementation shape
 
 - **Rust workspace (`crates/raison-core/`, `crates/raison-lang-python/`, `crates/raison-langs/`,
-  `crates/raison-cli/`):** owns config/TOML parsing, Git `merge-base` loading, formatting,
-  scaffolding, pure verification, ceiling exemptions, and reporting.
-- **Thin Python runtime plugin (`crates/raison-lang-python/runtime/`):** Python 3.12+ pytest plugin
-  using `sys.monitoring` for in-function tracing, phase/fixture attribution, pre-deselection
-  collection, and a child `sitecustomize.py` subprocess shim.
-- **First version:** Python 3.12+ projects only; other languages plug into the language seam later.
-- **Not goals:** writing tests, proving semantic redundancy mechanically, replacing coverage tools,
-  deleting tests automatically, or running LLMs in CI.
+  `crates/raison-cli/`):** owns config/TOML and trace-JSON parsing, Git `merge-base` loading,
+  formatting, scaffolding, pure verification, ceiling exemptions, and reporting — with no test
+  runner orchestration.
+- **Thin Python runtime plugin (`crates/raison-lang-python/runtime/`):** Python 3.12+ `pytest11`
+  plugin (`--raison-trace=<file>`) using `sys.monitoring` for in-function tracing, phase/fixture
+  attribution, pre-deselection collection, ignore/narrowing guards, a child `sitecustomize.py`
+  subprocess shim, and `xdist` shard merging into one versioned trace JSON file.
+- **First version:** Python 3.12+ projects only; other languages plug in by implementing the
+  lightweight language seam and emitting the same versioned trace JSON format.
+- **Not goals:** wrapping or replacing your test runner, writing tests, proving semantic redundancy
+  mechanically, replacing coverage tools, deleting tests automatically, or running LLMs in CI.
 
 ## Why this direction (evidence)
 
