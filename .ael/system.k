@@ -10,13 +10,12 @@ _pure = [ref.decision("pure_decision_modules")]
 
 ael.Component("core") {
     title = "Core"
-    statement = "Schedules breaks, decides verdicts and reports them without knowing any target language."
+    statement = "Verifies, scaffolds, formats and reports the behavior registry without knowing any target language."
     description = "crates/raison-core/"
     satisfies = [ref.requirement("reason_for_each_test")]
     preserves = [ref.invariant("user_tree_never_mutated")]
     consumes = [ref.interface("language"), ref.interface("test_runner")]
     forbids = [
-        ael.Forbid(ref.component("tree_sitter")) {per = _isolated}
         ael.Forbid(ref.component("lang_crates")) {per = _isolated}
         ael.Forbid(ref.component("langs")) {per = _isolated}
         ael.Forbid(ref.component("cli")) {per = _isolated}
@@ -27,14 +26,25 @@ impl.Bind(ref.component("core")) {owns = [impl.glob("crates/raison-core/src/lib.
 
 ael.Component("config") {
     title = "Configuration"
-    statement = "Parses raison.toml, compares it with the base branch and reports onboarding notices."
+    statement = "Parses raison.toml and [ceilings], merges base ceilings under --base-config and reports config notices."
     description = "crates/raison-core/src/config.rs"
     parent = ref.component("core")
 }
 
+ael.Component("registry") {
+    title = "Behavior registry"
+    statement = "Parses behaviors.toml, sorts entries into canonical order and scaffolds entries for init, without any I/O."
+    description = "crates/raison-core/src/registry.rs"
+    parent = ref.component("core")
+    forbids = [
+        ael.Forbid(ref.component("repo")) {per = _pure}
+        ael.Forbid(ref.component("runner")) {per = _pure}
+    ]
+}
+
 ael.Component("repo") {
     title = "Repository access"
-    statement = "Reads Git state and makes the isolated scratch copies that each worker changes."
+    statement = "Reads Git merge-base config, base registry and changed paths, and writes only raison.toml or behaviors.toml for init and fmt."
     description = "crates/raison-core/src/repo.rs"
     parent = ref.component("core")
     preserves = [ref.invariant("user_tree_never_mutated")]
@@ -42,28 +52,28 @@ ael.Component("repo") {
 
 ael.Component("lang") {
     title = "Language interface"
-    statement = "Defines the static language seam and the break, test and notice types."
+    statement = "Defines the language seam and shared path, line-count, naming and harness-notice types."
     description = "crates/raison-core/src/lang.rs"
     parent = ref.component("core")
 }
 
 ael.Component("runner") {
     title = "Execution seam"
-    statement = "Defines the execution seam and the protocol types that language runtimes speak."
+    statement = "Defines the tracing runner seam and the trace protocol types that language runtimes emit."
     description = "crates/raison-core/src/runner.rs"
     parent = ref.component("core")
 }
 
 ael.Component("engine") {
     title = "Engine"
-    statement = "Orchestrates check, trace and audit, and schedules the break search."
-    description = "crates/raison-core/src/engine/mod.rs and search.rs"
+    statement = "Orchestrates init, fmt, trace and check across repository state, runner traces, verification and reporting."
+    description = "crates/raison-core/src/engine/mod.rs"
     parent = ref.component("core")
 }
 
 ael.Component("diff") {
-    title = "Test diff"
-    statement = "Compares base and head tests to find the new ones, without any I/O."
+    title = "Registry diff"
+    statement = "Compares base and head behaviors.toml entries to compute behavior diffs, without any I/O."
     description = "crates/raison-core/src/engine/diff.rs"
     parent = ref.component("core")
     forbids = [
@@ -72,10 +82,10 @@ ael.Component("diff") {
     ]
 }
 
-ael.Component("verdicts") {
-    title = "Verdicts"
-    statement = "Resolves verdicts from recorded break results as a pure deterministic function."
-    description = "crates/raison-core/src/engine/verdicts.rs"
+ael.Component("verifier") {
+    title = "Verifier"
+    statement = "Runs all deterministic binding, orphan, skip, liveness, layer, ordering and ceiling checks with base exemptions as a pure function."
+    description = "crates/raison-core/src/engine/verify.rs"
     parent = ref.component("core")
     forbids = [
         ael.Forbid(ref.component("repo")) {per = _pure}
@@ -85,7 +95,7 @@ ael.Component("verdicts") {
 
 ael.Component("report") {
     title = "Report"
-    statement = "Renders a report value as command-line text, without any I/O."
+    statement = "Renders check violations, behavior diffs, notices and trace summaries as command-line text, without any I/O."
     description = "crates/raison-core/src/report.rs"
     parent = ref.component("core")
     satisfies = [ref.requirement("actionable_report")]
@@ -110,22 +120,22 @@ ael.Component("lang_crates") {
 
 ael.Component("lang_python") {
     title = "Python language crate"
-    statement = "Finds and rewrites Python break sites, extracts tests and drives the runtime plugin."
+    statement = "Invokes test-command with the runtime plugin, merges worker, fixture and child JSON traces, and normalizes repository-relative POSIX paths."
     description = "crates/raison-lang-python/"
     parent = ref.component("lang_crates")
     implements = [ref.interface("language"), ref.interface("test_runner")]
-    preserves = [ref.invariant("user_tree_never_mutated")]
-    uses = [ref.component("core"), ref.component("tree_sitter")]
+    preserves = [ref.invariant("user_tree_never_mutated"), ref.invariant("deterministic_attribution")]
+    uses = [ref.component("core")]
 }
 
 ael.Component("python_runtime") {
     title = "Python runtime plugin"
-    statement = "Runs inside the target interpreter to trace tests, switch breaks and validate rewritten files."
-    description = "crates/raison-lang-python/runtime/"
+    statement = "Runs inside Python 3.12+ pytest to trace in-function execution, attribute fixture CLI launches, collect pre-deselection tests and shim child processes."
+    description = "crates/raison-lang-python/runtime/; uses sys.monitoring, FixtureRequest.getfixturevalue hooks, effective ignore guards, Popen hooking and sitecustomize.py."
     parent = ref.component("lang_python")
     runtime = "pytest_plugin"
+    preserves = [ref.invariant("deterministic_attribution")]
     forbids = [
-        ael.Forbid(ref.component("tree_sitter")) {per = [ref.decision("thin_runtime")]}
         ael.Forbid(ref.component("python_ast")) {per = [ref.decision("thin_runtime")]}
     ]
 }
@@ -139,29 +149,19 @@ ael.Component("langs") {
     description = "crates/raison-langs/"
     uses = [ref.component("core"), ref.component("lang_python")]
     forbids = [
-        ael.Forbid(ref.component("tree_sitter")) {per = _isolated}
         ael.Forbid(ref.component("cli")) {per = _isolated}
     ]
 }
 
 ael.Component("cli") {
     title = "Command line"
-    statement = "Parses arguments, maps errors to exit codes and calls the core."
+    statement = "Parses arguments for init, fmt, trace and check, maps outcomes to exit codes 0, 1 and 2, and calls the core."
     description = "crates/raison-cli/"
     uses = [ref.component("core"), ref.component("langs")]
     forbids = [
-        ael.Forbid(ref.component("tree_sitter")) {per = _isolated}
         ael.Forbid(ref.component("lang_crates")) {per = _isolated}
     ]
 }
-
-ael.Component("tree_sitter") {
-    title = "Tree-sitter parsers"
-    statement = "Parses target-language source into syntax trees for a language crate."
-    external = True
-}
-
-impl.Bind(ref.component("tree_sitter")) {packages = ["tree_sitter", "tree_sitter_python"]}
 
 ael.Component("python_ast") {
     title = "Python syntax trees"

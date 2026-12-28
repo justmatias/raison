@@ -1,6 +1,6 @@
 # Agent guide for raison
 
-raison asks every test for its reason to exist: a small bug that this test catches and no other test does. The contributor rules live in [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md), the architecture lives in [`.ael/`](.ael) (see [ARCHITECTURE.md](ARCHITECTURE.md)), and the design lives in [docs/spec.md](docs/spec.md); this file adds what an agent needs before it edits code.
+raison keeps every test tied to a trace-verified behavior in `behaviors.toml`, enforced in deterministic CI with layer rules and repo-wide ceilings. The contributor rules live in [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md), the architecture lives in [`.ael/`](.ael) (see [ARCHITECTURE.md](ARCHITECTURE.md)), and the design lives in [docs/spec.md](docs/spec.md); this file adds what an agent needs before it edits code.
 
 ## Setup, checks and pull requests
 

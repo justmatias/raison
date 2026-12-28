@@ -1,20 +1,21 @@
-# raison specification (`.ael/`)
+# AEL specification for raison
 
-This specification models raison's Cargo workspace and Python runtime, and `ael check` and `ael vet` verify it. Most of the code it describes is still planned. It follows the layout and style of [AEL's own specification](https://github.com/0xff-ai/ael/tree/main/.ael).
+This specification models raison's Cargo workspace and Python runtime, and `ael check` verifies the code against it.
 
 - `intent.k`: requirements, constraints and assumptions.
-- `system.k`: components, their boundaries and the files they own; external dependencies last.
-- `reasoning.k`: decisions.
-- `core/core.k`: the core crate's interfaces, invariant and test gaps. Add a folder like it when another area gets contracts of its own.
+- `system.k`: components, ownership globs and dependency boundaries.
+- `reasoning.k`: architectural decisions and rejected alternatives.
+- `core/core.k`: the `language` and `test_runner` interfaces, safety/consistency invariants (`user_tree_never_mutated`, `deterministic_attribution`) and proof bindings.
 
-## Known unmodeled obligations
+## Known unmodeled obligations & tracing limits
 
-`ael check` does not catch these, so review does:
+`ael check` does not inspect these, so code review and tests cover them:
 
 1. **Manifest dependencies (every crate):** one declared in `Cargo.toml` but not imported. `deptry` checks the Python runtime's `pyproject.toml`.
 2. **Hidden imports (every crate):** under `#[cfg(test)]`, through `extern crate` or `importlib`, or of a third-party package under `TYPE_CHECKING`.
-3. **Unlisted packages (`component.tree_sitter`):** a grammar that `system.k` does not name, until someone adds it.
-4. **Model calls (`constraint.no_llm`):** no LLM SDK or HTTP call is checked.
-5. **Standard-library I/O (`component.diff`, `component.verdicts`, `component.report`):** `std::fs` and `std::process`.
-6. **Runtime logic (`component.python_runtime`):** scheduling, verdict logic or test diffing written inside the plugin.
-7. **Python runtime tests:** the spec does not index them, so none of their imports are checked.
+3. **Model calls (`constraint.no_llm`):** no LLM SDK or HTTP call is checked.
+4. **Standard-library I/O (`component.registry`, `component.diff`, `component.verifier`, `component.report`):** `std::fs` and `std::process`.
+5. **Runtime logic (`component.python_runtime`):** registry parsing, formatting, verification or ceiling checks written inside the plugin.
+6. **Python runtime tests:** the spec does not index them, so none of their imports are checked.
+7. **Subprocess & child-tracing blind spots (`invariant.deterministic_attribution`):** `os.system`, `os.posix_spawn`, `os.exec*`, `multiprocessing` children, children launched with `python -I`/`-E`, a different Python version, a pre-existing `sitecustomize.py`, or a `SIGKILL` before `atexit` bypass the `Popen` hook or child shim; plain module-level dict caches without `cache_clear()` are not cleared between tests.
+8. **Base `allow-skip` transition limit (`decision.base_ceilings_only`):** a `base` entry that already carried `allow-skip` and executed on `base`, but that the PR causes to skip unconditionally, still counts as unverified in `base` because `base` code is not executed.
