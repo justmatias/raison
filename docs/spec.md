@@ -6,8 +6,8 @@ five CI experiments on `justmatias/rulepack` disproved mutation and per-PR heuri
 validated the registry's deterministic mechanics. Ready for review and refinement before product
 code starts.
 
-Sections marked **Decided** were settled by the project owner. **Proposed** is a starting point to
-refine. **Open** needs an answer.
+Sections marked **Decided** were settled by the project owner. **Proposed** marks implementation
+mechanics that stay open to adjustment during the build step that verifies them.
 
 ## Problem
 
@@ -103,7 +103,7 @@ Left out until a real case needs them:
 | **Behavior** | One plain-English protection declared in `behaviors.toml` with a unique dotted ID, one-line summary, bound test function, target source path(s), and declared layer |
 | **Registry** | `behaviors.toml` at the repository root — the living index of every behavior the test suite protects |
 | **Binding** | The 1-to-1 link between a behavior entry and a collected test function (`path/to/test_file.py::test_fn` or `path/to/test_file.py::TestClass::test_method`, POSIX relative path) |
-| **Target** | A repository-relative POSIX path to a source module (or `path:qualname`) under `source` whose function/method code the bound test executes during its `call` phase |
+| **Target** | A repository-relative POSIX path to a source module under `source` (default, e.g. `src/booking/pricing.py`), or an optional `path:qualname` pin, whose function/method code the bound test executes during its `call` phase |
 | **Layer** | Execution cost tier verified from subprocess tracing: `unit` (0 subprocesses in `call`, 0 project CLI launches in `call` or any fixture it depends on), `tool` (external tools like `git` or `ast-grep` in `call`, 0 project CLI launches in `call` or fixtures), or `cli` (launches a project CLI subprocess in `call` or any fixture it depends on) |
 | **Trace** | Per-test record of reached in-function source code, subprocess calls (attributed by phase and fixture dependency), outcomes, and durations |
 | **Ceiling** | A repo-wide cap configured under `[ceilings]` in `raison.toml` (`max-cli-behaviors`, `max-unverified-behaviors`, `max-behaviors`, `max-cases`, and/or `max-test-source-ratio`) |
@@ -179,7 +179,8 @@ paths from `raison.toml` (with `ignore-tests` excluded).
   `source` were traced across the entire suite, exit `2` (tests are loading installed code outside
   `source`).
 
-When the suite passes, `raison check` enforces seven deterministic checks (any violation exits `1`):
+When the suite passes, `raison check` is strictly binary (pass/fail, with no line-overlap hints)
+and enforces seven deterministic checks (any violation exits `1`):
 
 1. **No unlinked or silently deselected tests (`unlinked-test`, `deselected-test`,
    `unexpected-deselected`).** Every test function collected before deselection must appear in
@@ -319,8 +320,9 @@ When the suite passes, `raison check` enforces seven deterministic checks (any v
 - **Summary generation:** converts test function names into plain English; when two functions
   produce the same normalized summary, disambiguates by appending the enclosing class name (if
   any), then the relative test file stem, then a numeric suffix (`(2)`, `(3)`, ...).
-- **Initial ceilings:** sets `max-cli-behaviors`, `max-unverified-behaviors`, `max-behaviors`, and
-  `max-cases` from observed counts (see Open question 2 on headroom vs. strict ratchet).
+- **Initial ceilings (Decided):** sets `max-cli-behaviors`, `max-unverified-behaviors`,
+  `max-behaviors`, and `max-cases` to the exact observed counts (strict 1-in-1-out ratchet from day
+  one); leaves `max-test-source-ratio` opt-in (commented out by default).
 
 ## Command line (Proposed)
 
@@ -445,7 +447,7 @@ begins.
 
 | Step | Delivers | Done when |
 |---|---|---|
-| 1. Spec & architecture sync | Resolved Open questions below plus synced `README.md`, `AGENTS.md`, `ARCHITECTURE.md`, and `.ael/` — retiring/updating draft 8 `.ael/` items (`constraint.warn_only`, `invariant.user_tree_never_mutated`, `assumption.inline_switching_suffices`, `inline_break_switching`, `reason_for_each_test`, `two_runner_adapters`, `thin_runtime`, and break-related wording in `interface.language` and components) with explicit owner approval per `AGENTS.md` | Owner approves the updated `.ael/` spec and crate seams |
+| 1. Spec & architecture sync | Synced `README.md`, `AGENTS.md`, `ARCHITECTURE.md`, and `.ael/` — retiring/updating draft 8 `.ael/` items (`constraint.warn_only`, `invariant.user_tree_never_mutated`, `assumption.inline_switching_suffices`, `inline_break_switching`, `reason_for_each_test`, `two_runner_adapters`, `thin_runtime`, and break-related wording in `interface.language` and components) with explicit owner approval per `AGENTS.md` | Owner approves the updated `.ael/` spec and crate seams |
 | 2. Python tracing plugin & `raison trace` | `sys.monitoring` in-function tracer with phase + fixture-dependency attribution (including `getfixturevalue`), cache clearing, child-process shim, exact `unit`/`tool`/`cli` layer classification, pre-deselection collection (plus effective ignore checks), and self-check | Reproduces the `unit`/`tool`/`cli` split and target traces on `rulepack` (Linux and Windows, single-process and `pytest-xdist`) in <90 s, plus synthetic `xdist` tests proving deterministic `cli` attribution through shared module-scoped and `getfixturevalue` fixtures |
 | 3. Registry engine, `raison init`, & `raison fmt` | `behaviors.toml` parser/canonical writer, `raison fmt`, and `raison init` scaffolding (deterministic IDs, high-IDF targets, partial/full deselected & skipped handling, summary disambiguation, refusal on existing files without `--force`) | Unit & integration tests verify `raison init` on `rulepack` produces valid, canonically sorted TOML binding every pre-deselection test with unique IDs and summaries, `raison fmt` is idempotent, and existing files are never overwritten without `--force` |
 | 4. Verifier & ceilings (`raison check`) | All seven deterministic checks, `--base` / `--base-config` flag matrix, already-over-ceiling delta & source-shrinking exemptions, notices, and exit codes `0`/`1`/`2` | `raison init` followed by `raison check` exits `0` on a passing `rulepack` commit; replayed against committed base `behaviors.toml` fixtures generated under this spec's rules: `03a0856528` catches 24 orphans + 24 missing targets, `dbc0bc7229` catches 34 orphans + 10 missing + 3 unreached targets (re-verified on Linux alongside Windows), `565c628074~1` on Linux exits `2` (refusing to judge a failing suite) and once that unrelated failing test passes or is deselected, `raison init` emits `targets = []` with `TODO` `no-target-reason` for `test_lock_writes_lf_line_endings_when_run_on_any_platform` (and removing that reason fails `missing-no-target-reason`); synthetic tests verify layer mismatch (including module-scoped & `getfixturevalue` CLI fixtures under `xdist`), unexpected skip, module-level skip, `xfail(run=False)`, partial/full deselected test, `addopts`/`conftest.py` ignore rejection, unsorted registry, and ceiling delta / source-shrinking exemptions |
@@ -463,15 +465,3 @@ begins.
 | **Python < 3.12 compatibility.** `sys.monitoring` requires Python 3.12+ | Target Python 3.12+ first (matching `raison`'s runtime matrix); add a `sys.settrace` fallback only if a real user needs Python 3.11 |
 | **Plain module-level dict caches.** Functions without `cache_clear()` can cache across tests and hide a target module on a later test | Documented limit; surface `unreached-target` clearly so the test or cache can be isolated |
 | **Flaky or order-dependent tests.** `PYTHONHASHSEED=0` does not control random seeds or shared external state | Test-suite determinism remains the project's responsibility (configure seeds in `test-command`) |
-
-## Open questions
-
-1. **Target granularity (before Step 2):** Default to repository-relative module targets
-   (`src/pkg/upgrade.py`) or function targets (`src/pkg/upgrade.py:choose_version`, slightly sharper
-   staleness detection at slightly higher refactor churn)?
-2. **Initial ceiling policy (before Step 3):** Should `raison init` set `[ceilings]` to exact
-   observed counts (strict 1-in-1-out ratchet from day one) or add configurable headroom (e.g.
-   +5%)? Should `max-test-source-ratio` be enabled by default alongside `max-cli-behaviors`?
-3. **Informational overlap hints (optional):** Should `raison check` stay strictly binary
-   (pass/fail on the seven checks), or also print a non-blocking hint when a newly added behavior's
-   test has 100% line containment inside an existing test sharing the same primary target?
