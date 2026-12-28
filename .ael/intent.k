@@ -3,12 +3,12 @@ import ael.ref
 
 ael.Requirement("reason_for_each_test") {
     title = "A verified behavior for each test"
-    statement = "Every collected test binds to a trace-verified behavior in behaviors.toml under layer rules and repo-wide ceilings."
+    statement = "Every pre-deselection test function binds 1-to-1 to a behavior in behaviors.toml, every behavior binds to a collected or collection-skipped test and targets that exist under source, and raison check verifies bindings, orphans, case counts and summaries, skips, target liveness, exact layer, canonical order and repo-wide ceilings."
 }
 
 ael.Requirement("actionable_report") {
     title = "Act on the report"
-    statement = "Every violation names the test, behavior, target, layer or ceiling that failed and what action clears it."
+    statement = "raison check emits strictly binary pass/fail verdicts (no line-overlap hints), naming each failing test, behavior, target, layer or ceiling and what action clears it, alongside not-verified counts, behavior diffs and harness/config/workflow notices."
 }
 
 ael.Constraint("no_llm") {
@@ -21,8 +21,15 @@ ael.Constraint("no_llm") {
 ael.Constraint("blocking_check") {
     title = "Block violations and refuse unjudgeable runs"
     category = "policy"
-    statement = "raison check exits 0 when checks pass, 1 on registry, layer, ordering or ceiling violations, and 2 on failing tests or invalid runs."
-    scope = [ref.component("core"), ref.component("cli")]
+    statement = "raison check exits 0 when every check passes, 1 on binding, orphan, skip, liveness, layer, ordering or ceiling violations, and 2 with no registry verdicts when any test fails or errors (including strict xpass), flags or TOML are invalid, effective pytest ignore filters (test-command, addopts, PYTEST_ADDOPTS, or conftest.py collect_ignore/collect_ignore_glob) hide tests outside ignore-tests, test-command narrows tests, or the self-check traces zero source functions on executed tests."
+    scope = [ref.component("core"), ref.component("cli"), ref.component("lang_python")]
+}
+
+ael.Constraint("no_silent_bypasses") {
+    title = "No silent skip, deselection or layer bypasses"
+    category = "policy"
+    statement = "Any full or partial skip (including collection-time skips and xfail(run=False)) without allow-skip or a platforms list excluding the current OS, any deselected case without deselected=true (or deselected=true with zero deselected cases), targets=[] without no-target-reason (or reaching source functions), and any mismatch between declared and observed layer all fail raison check; every entry with zero executed cases counts toward max-unverified-behaviors and reports not-verified, never passed."
+    scope = [ref.component("core"), ref.component("verifier"), ref.component("python_runtime")]
 }
 
 ael.Assumption("python_312_monitoring") {

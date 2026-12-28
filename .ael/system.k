@@ -84,7 +84,7 @@ ael.Component("diff") {
 
 ael.Component("verifier") {
     title = "Verifier"
-    statement = "Runs all seven deterministic registry, liveness, layer, ordering and ceiling checks with base exemptions as a pure function."
+    statement = "Runs all deterministic binding, orphan, skip, liveness, layer, ordering and ceiling checks with base exemptions as a pure function."
     description = "crates/raison-core/src/engine/verify.rs"
     parent = ref.component("core")
     forbids = [
@@ -124,7 +124,7 @@ ael.Component("lang_python") {
     description = "crates/raison-lang-python/"
     parent = ref.component("lang_crates")
     implements = [ref.interface("language"), ref.interface("test_runner")]
-    preserves = [ref.invariant("user_tree_never_mutated")]
+    preserves = [ref.invariant("user_tree_never_mutated"), ref.invariant("deterministic_attribution")]
     uses = [ref.component("core")]
 }
 
@@ -134,6 +134,7 @@ ael.Component("python_runtime") {
     description = "crates/raison-lang-python/runtime/; uses sys.monitoring, FixtureRequest.getfixturevalue hooks, effective ignore guards, Popen hooking and sitecustomize.py."
     parent = ref.component("lang_python")
     runtime = "pytest_plugin"
+    preserves = [ref.invariant("deterministic_attribution")]
     forbids = [
         ael.Forbid(ref.component("python_ast")) {per = [ref.decision("thin_runtime")]}
     ]

@@ -2,7 +2,7 @@
 
 Every test needs a reason to exist. The name comes from "raison d'être".
 
-> No tool code yet. The [spec](docs/spec.md) says what gets built, in what order, and what each step has to prove first.
+> No tool code yet. The [spec](docs/spec.md) gives the high-level design, [`.ael/`](.ael) holds the detailed architecture and invariants (see [ARCHITECTURE.md](ARCHITECTURE.md)), and GitHub issues `#27`–`#38` track the MVP build order.
 
 ## Goal
 
