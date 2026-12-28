@@ -62,6 +62,6 @@ ael.Assumption("fresh_ci_trace") {
 
 ael.Assumption("reviewed_policy_files") {
     title = "Owners review policy files"
-    statement = "CODEOWNERS requires a human review of changes to behaviors.toml, raison.toml, conftest.py and .github/workflows/."
+    statement = "CODEOWNERS requires a human review of changes to .raison/, conftest.py and .github/workflows/."
     if_broken = "An agent below the ceilings can invent distinct summaries, raise a ceiling in its own pull request or detach the tracer from CI unnoticed."
 }

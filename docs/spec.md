@@ -18,9 +18,9 @@ Coding agents add tests far more often than they remove them. In `rulepack`:
 
 ## Idea
 
-raison keeps a compact, repo-tracked map of **what every test protects** (`behaviors.toml`) and
-enforces it in one deterministic CI pass — with **no LLM** and **no source rewriting** — paired
-with **repo-wide ceilings** in `raison.toml`.
+raison keeps a compact, repo-tracked map of **what every test protects**
+(`.raison/behaviors.toml`) and enforces it in one deterministic CI pass — with **no LLM** and **no
+source rewriting** — paired with **repo-wide ceilings** in `.raison/raison.toml`.
 
 1. **Declare every protection once (`behaviors.toml`).** Each test function binds 1-to-1 to a
    plain-English behavior, its target source module(s), and its execution layer — `unit` (0
@@ -29,10 +29,10 @@ with **repo-wide ceilings** in `raison.toml`.
    by target module so related behaviors sit adjacent in PR diffs.
 2. **Verify every link from one trace (`pytest --raison-trace` + `raison check`).** You run your
    existing test command once with the language tracer plugin attached
-   (`pytest --raison-trace=.raison/trace.json`), using `sys.monitoring` + a child-process shim to
-   emit a versioned trace file. `raison check --trace .raison/trace.json` then verifies bindings,
-   skips/deselections, in-function target liveness, exact execution layers, and canonical ordering
-   without spawning a test runner.
+   (`pytest --raison-trace=.raison/traces/trace.json`), using `sys.monitoring` + a child-process
+   shim to emit a versioned trace file. `raison check --trace .raison/traces/trace.json` then
+   verifies bindings, skips/deselections, in-function target liveness, exact execution layers, and
+   canonical ordering without spawning a test runner.
 3. **Cap drift and slow-test cost (`[ceilings]`).** Repo-wide ceilings on `cli` behaviors,
    unverified behaviors, total behaviors, total cases, and optional test-to-source ratio live in
    `raison.toml` (enforced from `merge-base` in CI). Once at a ceiling, an agent must consolidate,
@@ -43,7 +43,7 @@ with **repo-wide ceilings** in `raison.toml`.
 | Command | Purpose | Runs |
 |---|---|---|
 | `pytest --raison-trace=<file>` | Run your test suite once with the Python tracer plugin to emit a versioned trace JSON | Existing CI test step & locally |
-| `raison init --trace <file>` | Scaffold `raison.toml` and `behaviors.toml` from a trace file (strict ratchet ceilings); needs `--force` to overwrite them | Once on onboarding |
+| `raison init --trace <file>` | Scaffold `.raison/` (`raison.toml`, `behaviors.toml` and a `.gitignore` for traces) from a trace file (strict ratchet ceilings); needs `--force` to overwrite existing files | Once on onboarding |
 | `raison fmt` | Sort `behaviors.toml` into canonical target-grouped order | Locally |
 | `raison trace --trace <file>` | Print each test's traced targets, layer, and runtime from a trace file | Locally / debugging |
 | `raison check --trace <file>` | Verify registry, liveness, layers, ordering, and ceilings (strictly binary pass/fail) | CI (`--base origin/main --base-config`) and pre-push (`--base origin/main`) |
@@ -53,7 +53,18 @@ trace JSON, forbidden ignore or narrowed test invocation, or failed self-check).
 
 ## What the files look like
 
-Neither file format promises compatibility before raison 1.0.
+raison keeps its files in one folder at fixed paths:
+
+```text
+.raison/
+├── raison.toml       # committed: paths, CLI commands and ceilings
+├── behaviors.toml    # committed: the registry
+├── .gitignore        # committed: ignores traces/
+└── traces/           # ignored: trace files
+```
+
+Paths inside these files are relative to the repository root. Neither file format promises
+compatibility before raison 1.0.
 
 `behaviors.toml` (canonically sorted by primary target, then ID):
 
@@ -71,9 +82,7 @@ layer = "unit"
 source = ["src"]
 tests = ["tests"]
 ignore-tests = ["tests/fixtures"]
-registry = "behaviors.toml"
 cli-commands = ["mypkg"]
-clear-caches = true
 
 [ceilings]
 max-cli-behaviors = 80

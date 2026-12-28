@@ -10,7 +10,8 @@ ael.Interface("command_line") {
 
 ael.Operation(ref.component("engine"), "init") {
     title = "Scaffold a registry"
-    statement = "Writes raison.toml and a canonically ordered behaviors.toml from a trace file."
+    statement = "Writes .raison/raison.toml and a canonically ordered .raison/behaviors.toml from a trace file."
+    description = "It also writes .raison/.gitignore with a traces/ entry, so traces stay out of Git while the other two files are committed."
     interface = ref.interface("command_line")
     effects = ["io"]
     post = ["raison check on the same trace passes."]

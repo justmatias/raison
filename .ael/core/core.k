@@ -19,7 +19,7 @@ ael.Interface("trace_format") {
 ael.Interface("registry_format") {
     title = "Behavior registry file"
     mechanism = "format"
-    statement = "behaviors.toml maps each behavior ID to a summary, a test, its source targets and one layer."
+    statement = ".raison/behaviors.toml maps each behavior ID to a summary, a test, its source targets and one layer."
     compatibility = "None promised before raison 1.0."
     description = "Optional keys are cases, platforms, allow-skip, deselected and no-target-reason. decision.function_level_registry_contract holds the binding and ordering rules."
 }
@@ -27,16 +27,16 @@ ael.Interface("registry_format") {
 ael.Interface("config_format") {
     title = "Configuration file"
     mechanism = "format"
-    statement = "raison.toml names the source and test paths, the registry, the project's CLI commands and the repo-wide [ceilings]."
+    statement = ".raison/raison.toml names the source and test paths, the project's CLI commands and the repo-wide [ceilings]."
     compatibility = "None promised before raison 1.0."
-    description = "Tracer plugins read only source, tests, ignore-tests, cli-commands and clear-caches, and use defaults when the file is absent. There is no test-command key, because raison never runs the tests."
+    description = "Paths are relative to the repository root, the directory that holds .raison/. Tracer plugins read only source, tests, ignore-tests and cli-commands, and use defaults when the file is absent. There is no test-command key, because raison never runs the tests, and no registry key, because decision.raison_folder fixes that path."
 }
 
 ael.Invariant("user_tree_never_mutated") {
     title = "User source and tests untouched"
     category = "safety"
-    statement = "raison writes only raison.toml and behaviors.toml, and only through init and fmt, and a tracer plugin writes only the requested trace file."
-    description = "check and trace write no repository file, fmt writes only behaviors.toml, and init refuses to overwrite existing files without --force. A tracer removes its temporary shards and child-process shims on exit. Tracing uses runtime instrumentation with no source rewriting or scratch-copy mutation pool."
+    statement = "raison writes only its own files in .raison/, and only through init and fmt, and a tracer plugin writes only the requested trace file."
+    description = "check and trace write no repository file, fmt writes only behaviors.toml, and init writes raison.toml, behaviors.toml and .raison/.gitignore. Init refuses to overwrite existing files without --force and never edits the root .gitignore. A tracer removes its temporary shards and child-process shims on exit. Tracing uses runtime instrumentation with no source rewriting or scratch-copy mutation pool."
     scope = [ref.component("core"), ref.component("lang_crates")]
 }
 

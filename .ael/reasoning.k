@@ -57,6 +57,21 @@ ael.Decision("function_level_registry_contract") {
     }
 }
 
+ael.Decision("raison_folder") {
+    title = "Keep raison files in one folder"
+    statement = "raison reads raison.toml and behaviors.toml only from .raison/ at the repository root, and no setting moves them."
+    description = "Traces go to .raison/traces/ by convention, which .raison/.gitignore excludes from Git. ripgrep skips dot folders by default, so a search for a module's behaviors needs --hidden."
+    rationale = "A fixed path needs no setting, keeps the repository root clean and lets one CODEOWNERS rule cover both files."
+    governs = [ref.component("repo"), ref.interface("registry_format"), ref.interface("config_format"), ref.component("engine").operation("init")]
+    motivated_by = [ref.invariant("user_tree_never_mutated")]
+    assumes = [ref.assumption("reviewed_policy_files")]
+    rejected_alternatives = {
+        root_files = "Files at the root are easier to notice, but they add clutter and need one CODEOWNERS rule each."
+        registry_setting = "A configurable registry path gives readers and tools two places to look for no benefit once the folder is fixed."
+        root_gitignore_entry = "Adding the entry to the root .gitignore would make raison edit a file that it does not own."
+    }
+}
+
 ael.Decision("strict_initial_ratchet") {
     title = "Init scaffolds a strict ceiling ratchet"
     statement = "raison init sets every count ceiling to the exact observed count and declares every existing skip, deselection and empty target."
@@ -68,7 +83,7 @@ ael.Decision("strict_initial_ratchet") {
 
 ael.Decision("base_ceilings_only") {
     title = "Read only ceilings from merge-base"
-    statement = "Under --base-config, raison reads only [ceilings] from the merge-base raison.toml and every other key from the working tree."
+    statement = "Under --base-config, raison reads only [ceilings] from the merge-base .raison/raison.toml and every other key from the working tree."
     description = "The merge-base is merge-base(<ref>, HEAD) for --base <ref>, and --base-config without --base exits 2. When raison.toml is absent on base, raison uses the pull request's ceilings and prints a notice."
     rationale = "Prevents a PR from exceeding and raising a ceiling at once without deadlocking refactors or first-PR onboarding."
     governs = [ref.component("config"), ref.component("repo"), ref.component("verifier")]
