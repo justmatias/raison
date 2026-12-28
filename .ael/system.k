@@ -108,7 +108,7 @@ ael.Component("report") {
 }
 
 # Every language crate is a child of `lang_crates`, which forbids itself, so no
-# child can import a sibling. Language-specific components live under `.ael/<lang>/`.
+# child can import a sibling. Language-specific components live under `.ael/languages/`.
 
 ael.Component("lang_crates") {
     title = "Language crates"

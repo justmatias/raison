@@ -28,7 +28,7 @@ ael.Invariant("deterministic_attribution") {
     title = "Deterministic target and layer attribution"
     category = "consistency"
     statement = "Target liveness records only in-function/method call-phase execution (never module-level import or load code), and layer classification defines cli as a project CLI launch observed in call or any depended-on fixture or setup across all scopes (attributed deterministically to every dependent test across parallel workers), tool as any other subprocess in call (fixture external-tool setup exempt), and unit as neither."
-    description = "Each language runtime defines its tracing, cache-clearing, fixture attribution, subprocess shim, rerun retention and worker-merging mechanics (for Python, see .ael/python/python.k and .ael/README.md)."
+    description = "Each language runtime defines its tracing, cache-clearing, fixture attribution, subprocess shim, rerun retention and worker-merging mechanics (for Python, see .ael/languages/python.k and .ael/README.md)."
     scope = [ref.component("lang_crates")]
 }
 

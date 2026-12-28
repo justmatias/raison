@@ -6,7 +6,7 @@ This specification models raison's Cargo workspace and Python runtime, and `ael 
 - `system.k`: top-level components, ownership globs and dependency boundaries.
 - `reasoning.k`: language-agnostic architectural decisions and rejected alternatives.
 - `core/core.k`: the `language` and `trace_format` interfaces, safety/consistency invariants (`user_tree_never_mutated`, `deterministic_attribution`) and proof bindings.
-- `python/python.k`: the first target language (`lang_python`, `python_runtime`), Python 3.12+ monitoring assumption and pytest tracing decision. Additional languages add a sibling folder (e.g. `.ael/<lang>/`) without changing `intent.k`, `core/core.k` or `reasoning.k`.
+- `languages/python.k`: the first target language (`lang_python`, `python_runtime`), Python 3.12+ monitoring assumption and pytest tracing decision. Additional languages add a sibling file (e.g. `.ael/languages/<lang>.k`) without changing `intent.k`, `core/core.k` or `reasoning.k`.
 
 ## Known unmodeled obligations & tracing limits
 
