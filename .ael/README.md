@@ -5,7 +5,7 @@ This specification models raison's Cargo workspace and Python runtime, and `ael 
 - `intent.k`: requirements, constraints and assumptions.
 - `system.k`: components, ownership globs and dependency boundaries.
 - `reasoning.k`: architectural decisions and rejected alternatives.
-- `core/core.k`: the `language` and `test_runner` interfaces, safety/consistency invariants (`user_tree_never_mutated`, `deterministic_attribution`) and proof bindings.
+- `core/core.k`: the `language` and `trace_format` interfaces, safety/consistency invariants (`user_tree_never_mutated`, `deterministic_attribution`) and proof bindings.
 
 ## Known unmodeled obligations & tracing limits
 
@@ -14,8 +14,8 @@ This specification models raison's Cargo workspace and Python runtime, and `ael 
 1. **Manifest dependencies (every crate):** one declared in `Cargo.toml` but not imported. `deptry` checks the Python runtime's `pyproject.toml`.
 2. **Hidden imports (every crate):** under `#[cfg(test)]`, through `extern crate` or `importlib`, or of a third-party package under `TYPE_CHECKING`.
 3. **Model calls (`constraint.no_llm`):** no LLM SDK or HTTP call is checked.
-4. **Standard-library I/O (`component.registry`, `component.diff`, `component.verifier`, `component.report`):** `std::fs` and `std::process`.
-5. **Runtime logic (`component.python_runtime`):** registry parsing, formatting, verification or ceiling checks written inside the plugin.
+4. **Standard-library I/O (`component.trace`, `component.registry`, `component.diff`, `component.verifier`, `component.report`):** `std::fs` and `std::process`.
+5. **Runtime logic (`component.python_runtime`):** `behaviors.toml` parsing, formatting, verification or ceiling checks written inside the plugin (only tracing config keys from `raison.toml` are read).
 6. **Python runtime tests:** the spec does not index them, so none of their imports are checked.
 7. **Subprocess & child-tracing blind spots (`invariant.deterministic_attribution`):** `os.system`, `os.posix_spawn`, `os.exec*`, `multiprocessing` children, children launched with `python -I`/`-E`, a different Python version, a pre-existing `sitecustomize.py`, or a `SIGKILL` before `atexit` bypass the `Popen` hook or child shim; plain module-level dict caches without `cache_clear()` are not cleared between tests.
 8. **Base `allow-skip` transition limit (`decision.base_ceilings_only`):** a `base` entry that already carried `allow-skip` and executed on `base`, but that the PR causes to skip unconditionally, still counts as unverified in `base` because `base` code is not executed.

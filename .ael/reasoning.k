@@ -10,24 +10,24 @@ ael.Decision("cargo_crate_isolation") {
 
 ael.Decision("thin_runtime") {
     title = "Keep the runtime plugin thin"
-    statement = "A language's runtime plugin holds only pytest collection, ignore-guard and lifecycle hooks, sys.monitoring tracing, fixture/subprocess shims and JSON trace emission."
+    statement = "A language's runtime plugin reads only tracing config keys from raison.toml (or defaults on onboarding), runs pytest collection, ignore/narrowing guards, lifecycle hooks, sys.monitoring tracing, fixture/subprocess shims and xdist shard merging, and writes the merged versioned trace JSON file."
     rationale = "Registry parsing, formatting, scaffolding, verification and ceiling checks then have one owner in Rust."
     governs = [ref.component("python_runtime")]
 }
 
 ael.Decision("pure_decision_modules") {
     title = "Keep decisions pure"
-    statement = "Registry parsing and formatting, registry diffing, verification and report rendering take values and do no I/O."
-    rationale = "Tests can then verify binding, orphan, skip, liveness, layer, ordering and ceiling checks without Git, Python or the clock."
-    governs = [ref.component("registry"), ref.component("diff"), ref.component("verifier"), ref.component("report")]
+    statement = "Trace JSON parsing, registry parsing and formatting, registry diffing, verification and report rendering take values and do no I/O."
+    rationale = "Tests can then verify binding, orphan, skip, liveness, layer, ordering and ceiling checks deterministically without Git, Python or the clock."
+    governs = [ref.component("trace"), ref.component("registry"), ref.component("diff"), ref.component("verifier"), ref.component("report")]
     motivated_by = [ref.constraint("no_llm")]
 }
 
 ael.Decision("trace_verified_registry") {
-    title = "Verify a behavior registry by tracing"
-    statement = "raison verifies every test against behaviors.toml in one traced suite run and caps drift with repo-wide [ceilings], emitting strictly binary pass/fail verdicts without line-overlap hints."
+    title = "Verify a behavior registry from a trace file"
+    statement = "raison verifies every test in a versioned trace JSON file against behaviors.toml and caps drift with repo-wide [ceilings], emitting strictly binary pass/fail verdicts without line-overlap hints."
     rationale = "Five CI experiments on rulepack disproved mechanical break search, per-PR growth gates and line-containment hints (1.000 vs 1.000 on issue #679 / audit) while confirming single-pass tracing (~45-80 s) and 156x unit-vs-cli cost gaps."
-    governs = [ref.component("core"), ref.component("registry"), ref.component("verifier"), ref.component("report")]
+    governs = [ref.component("core"), ref.component("trace"), ref.component("registry"), ref.component("verifier"), ref.component("report")]
     motivated_by = [ref.requirement("reason_for_each_test"), ref.requirement("actionable_report"), ref.constraint("no_llm"), ref.constraint("blocking_check")]
     rejected_alternatives = {
         inline_break_switching = "Absence of a unique mechanical break reached only 32.6%-36.6% actionable precision and whole-suite audit flagged 60% of tests at 67% precision."
@@ -59,9 +59,9 @@ ael.Decision("strict_initial_ratchet") {
 
 ael.Decision("runtime_monitoring_tracing") {
     title = "Trace with sys.monitoring and single-pass collection"
-    statement = "The Python plugin traces in-function execution via Python 3.12+ sys.monitoring and child sitecustomize.py shims, hooks pytest_collection_modifyitems, pytest_deselected and pytest_collectreport in the same run, rejects effective ignore options outside ignore-tests, and tracks active fixture stacks plus FixtureRequest.getfixturevalue dependencies."
-    rationale = "Single-pass collection sees addopts/PYTEST_ADDOPTS filters, in-function tracing avoids import-order noise across xdist workers, and fixture-dependency tracking makes setup CLI attribution deterministic."
-    governs = [ref.component("lang_python"), ref.component("python_runtime")]
+    statement = "The Python pytest11 plugin activates on --raison-trace=<file>, traces in-function execution via Python 3.12+ sys.monitoring and child sitecustomize.py shims injected in pytest_configure, hooks pytest_collection_modifyitems, pytest_deselected and pytest_collectreport in the same run, flags effective ignore options outside ignore-tests and narrowed test invocations, tracks active fixture stacks plus FixtureRequest.getfixturevalue dependencies, and merges xdist worker shards into one deterministic trace JSON file."
+    rationale = "Single-pass collection sees addopts/PYTEST_ADDOPTS filters, in-function tracing avoids import-order noise across xdist workers, fixture-dependency tracking makes setup CLI attribution deterministic, and controller-side merging yields one self-contained trace artifact."
+    governs = [ref.component("python_runtime")]
     motivated_by = [ref.invariant("user_tree_never_mutated"), ref.invariant("deterministic_attribution"), ref.constraint("no_silent_bypasses")]
     assumes = [ref.assumption("python_312_monitoring")]
     rejected_alternatives = {
@@ -73,19 +73,22 @@ ael.Decision("runtime_monitoring_tracing") {
 ael.Decision("base_ceilings_only") {
     title = "Read only [ceilings] from merge-base with delta exemptions"
     statement = "Under --base <ref> --base-config, raison loads only [ceilings] from merge-base(<ref>, HEAD):raison.toml and all other keys from the working tree (falling back to PR ceilings with a notice when raison.toml is absent on base; rejecting --base-config without --base with exit 2); whenever --base <ref> is set, PRs pass an already-exceeded ceiling on delta<=0 and pass max-test-source-ratio when source_net<0 and test_net<=0. Base max-unverified-behaviors counts base entries already declaring deselected=true, allow-skip or an excluding platforms list whose test is still present with zero executed cases."
-    rationale = "Prevents a PR from exceeding and raising a ceiling at once without deadlocking refactors, first-PR onboarding or parallel merges, prevents inflating the base unverified count by adding skips on the PR, and lets pre-push (raison check --base origin/main) pass when main is temporarily over ceiling."
+    rationale = "Prevents a PR from exceeding and raising a ceiling at once without deadlocking refactors, first-PR onboarding or parallel merges, prevents inflating the base unverified count by adding skips on the PR, and lets pre-push (raison check --trace <file> --base origin/main) pass when main is temporarily over ceiling."
     governs = [ref.component("config"), ref.component("repo"), ref.component("verifier")]
     motivated_by = [ref.constraint("blocking_check"), ref.constraint("no_silent_bypasses")]
     rejected_alternatives = {
-        full_base_config = "Reading source, test-command or cli-commands from base deadlocks PRs that restructure source paths or update runner options."
+        full_base_config = "Reading source, tests, ignore-tests or cli-commands from base deadlocks PRs that restructure paths or rename commands."
     }
 }
 
-ael.Decision("two_runner_adapters") {
-    title = "Two runner adapters"
-    statement = "The execution seam has a Python adapter and an in-memory fake from the first version."
-    rationale = "Scaffolding, verification, ceiling exemptions and error handling then run deterministically without Python."
-    governs = [ref.interface("test_runner")]
+ael.Decision("decoupled_trace_file") {
+    title = "Decouple test execution via a versioned trace file"
+    statement = "Users run their own test command once with the language tracer plugin (pytest --raison-trace=<file>) and pass the emitted versioned trace JSON file to raison init, trace and check; raison never spawns or wraps a test runner."
+    rationale = "Avoids double CI test runs, works natively inside existing uv/poetry/tox/nox/Docker environments without virtualenv injection, keeps raison-core pure and fast, and lets new languages plug in by emitting the same trace JSON format."
+    governs = [ref.interface("trace_format"), ref.component("trace"), ref.component("python_runtime")]
+    rejected_alternatives = {
+        wrapped_test_command = "Invoking test-command from Rust forced double CI runs or replacing existing pytest steps, complicated cross-OS virtualenv/plugin injection, and coupled raison-core to process orchestration."
+    }
 }
 
 ael.Decision("manifests_in_language_crates") {

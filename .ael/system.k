@@ -14,7 +14,7 @@ ael.Component("core") {
     description = "crates/raison-core/"
     satisfies = [ref.requirement("reason_for_each_test")]
     preserves = [ref.invariant("user_tree_never_mutated")]
-    consumes = [ref.interface("language"), ref.interface("test_runner")]
+    consumes = [ref.interface("language"), ref.interface("trace_format")]
     forbids = [
         ael.Forbid(ref.component("lang_crates")) {per = _isolated}
         ael.Forbid(ref.component("langs")) {per = _isolated}
@@ -38,13 +38,12 @@ ael.Component("registry") {
     parent = ref.component("core")
     forbids = [
         ael.Forbid(ref.component("repo")) {per = _pure}
-        ael.Forbid(ref.component("runner")) {per = _pure}
     ]
 }
 
 ael.Component("repo") {
     title = "Repository access"
-    statement = "Reads Git merge-base config, base registry and changed paths, and writes only raison.toml or behaviors.toml for init and fmt."
+    statement = "Reads Git merge-base config, base registry and changed paths, reads trace files, and writes only raison.toml or behaviors.toml for init and fmt."
     description = "crates/raison-core/src/repo.rs"
     parent = ref.component("core")
     preserves = [ref.invariant("user_tree_never_mutated")]
@@ -57,16 +56,19 @@ ael.Component("lang") {
     parent = ref.component("core")
 }
 
-ael.Component("runner") {
-    title = "Execution seam"
-    statement = "Defines the tracing runner seam and the trace protocol types that language runtimes emit."
-    description = "crates/raison-core/src/runner.rs"
+ael.Component("trace") {
+    title = "Trace protocol"
+    statement = "Defines and parses the versioned trace JSON protocol emitted by language tracer plugins, without any I/O."
+    description = "crates/raison-core/src/trace.rs"
     parent = ref.component("core")
+    forbids = [
+        ael.Forbid(ref.component("repo")) {per = _pure}
+    ]
 }
 
 ael.Component("engine") {
     title = "Engine"
-    statement = "Orchestrates init, fmt, trace and check across repository state, runner traces, verification and reporting."
+    statement = "Orchestrates init, fmt, trace and check across repository state, parsed trace JSON, verification and reporting."
     description = "crates/raison-core/src/engine/mod.rs"
     parent = ref.component("core")
 }
@@ -78,7 +80,6 @@ ael.Component("diff") {
     parent = ref.component("core")
     forbids = [
         ael.Forbid(ref.component("repo")) {per = _pure}
-        ael.Forbid(ref.component("runner")) {per = _pure}
     ]
 }
 
@@ -89,7 +90,6 @@ ael.Component("verifier") {
     parent = ref.component("core")
     forbids = [
         ael.Forbid(ref.component("repo")) {per = _pure}
-        ael.Forbid(ref.component("runner")) {per = _pure}
     ]
 }
 
@@ -101,7 +101,6 @@ ael.Component("report") {
     satisfies = [ref.requirement("actionable_report")]
     forbids = [
         ael.Forbid(ref.component("repo")) {per = _pure}
-        ael.Forbid(ref.component("runner")) {per = _pure}
     ]
 }
 
@@ -120,21 +119,21 @@ ael.Component("lang_crates") {
 
 ael.Component("lang_python") {
     title = "Python language crate"
-    statement = "Invokes test-command with the runtime plugin, merges worker, fixture and child JSON traces, and normalizes repository-relative POSIX paths."
+    statement = "Supplies Python path normalization, .py physical line counting, pytest harness notices and behavior naming, and houses the pytest runtime plugin."
     description = "crates/raison-lang-python/"
     parent = ref.component("lang_crates")
-    implements = [ref.interface("language"), ref.interface("test_runner")]
-    preserves = [ref.invariant("user_tree_never_mutated"), ref.invariant("deterministic_attribution")]
+    implements = [ref.interface("language")]
     uses = [ref.component("core")]
 }
 
 ael.Component("python_runtime") {
     title = "Python runtime plugin"
-    statement = "Runs inside Python 3.12+ pytest to trace in-function execution, attribute fixture CLI launches, collect pre-deselection tests and shim child processes."
-    description = "crates/raison-lang-python/runtime/; uses sys.monitoring, FixtureRequest.getfixturevalue hooks, effective ignore guards, Popen hooking and sitecustomize.py."
+    statement = "Runs as a pytest11 plugin (--raison-trace=<file>) inside Python 3.12+ pytest to trace in-function execution, attribute fixture CLI launches, collect pre-deselection tests, enforce ignore/narrowing guards, shim child processes and write one merged versioned trace JSON file."
+    description = "crates/raison-lang-python/runtime/; reads tracing config keys from raison.toml via tomllib and uses sys.monitoring, FixtureRequest.getfixturevalue hooks, Popen hooking, sitecustomize.py and xdist shard merging."
     parent = ref.component("lang_python")
     runtime = "pytest_plugin"
-    preserves = [ref.invariant("deterministic_attribution")]
+    implements = [ref.interface("trace_format")]
+    preserves = [ref.invariant("user_tree_never_mutated"), ref.invariant("deterministic_attribution")]
     forbids = [
         ael.Forbid(ref.component("python_ast")) {per = [ref.decision("thin_runtime")]}
     ]
