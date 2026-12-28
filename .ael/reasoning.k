@@ -10,16 +10,16 @@ ael.Decision("cargo_crate_isolation") {
 
 ael.Decision("thin_runtime") {
     title = "Keep the runtime plugin thin"
-    statement = "A language's runtime plugin reads only tracing config keys from raison.toml (or defaults on onboarding), runs pytest collection, ignore/narrowing guards, lifecycle hooks, sys.monitoring tracing, fixture/subprocess shims and xdist shard merging, and writes the merged versioned trace JSON file."
+    statement = "The runtime plugin reads only tracing config keys from raison.toml (or defaults on onboarding), runs test-runner collection, ignore/narrowing guards, lifecycle hooks, in-function tracing, fixture/subprocess shims and worker shard merging, and writes the merged versioned trace JSON file."
     rationale = "Registry parsing, formatting, scaffolding, verification and ceiling checks then have one owner in Rust."
     governs = [ref.component("python_runtime")]
 }
 
 ael.Decision("pure_decision_modules") {
     title = "Keep decisions pure"
-    statement = "Trace JSON parsing, registry parsing and formatting, registry diffing, verification and report rendering take values and do no I/O."
-    rationale = "Tests can then verify binding, orphan, skip, liveness, layer, ordering and ceiling checks deterministically without Git, Python or the clock."
-    governs = [ref.component("trace"), ref.component("registry"), ref.component("diff"), ref.component("verifier"), ref.component("report")]
+    statement = "Config parsing and base-ceiling merging, trace JSON parsing, registry parsing and formatting, registry diffing, verification and report rendering take values and do no I/O."
+    rationale = "Tests can then verify config, binding, orphan, skip, liveness, layer, ordering and ceiling checks deterministically without Git, Python or the clock."
+    governs = [ref.component("config"), ref.component("trace"), ref.component("registry"), ref.component("diff"), ref.component("verifier"), ref.component("report")]
     motivated_by = [ref.constraint("no_llm")]
 }
 
@@ -39,7 +39,7 @@ ael.Decision("trace_verified_registry") {
 
 ael.Decision("function_level_registry_contract") {
     title = "Function-level bindings, module targets and canonical order"
-    statement = "behaviors.toml binds at test-function level (file.py::fn or file.py::TestClass::fn) with required cases=N when N>1 (skipped for collection-skipped files), defaults to repo-relative POSIX module targets (optional path:qualname), takes target union and max layer across executed cases, requires unique normalized summaries, keeps ceilings out of behaviors.toml, and enforces canonical sort order (targets[0] or '~', behavior_id)."
+    statement = "behaviors.toml binds at test-function level (e.g. file.py::fn or file.py::TestClass::fn) with required cases=N when N>1 (skipped for collection-skipped files), defaults to repo-relative POSIX module targets (optional path:qualname), takes target union and max layer across executed cases, requires unique normalized summaries, keeps ceilings out of behaviors.toml, and enforces canonical sort order (targets[0] or '~', behavior_id)."
     rationale = "Function bindings avoid positional parametrize ID drift, module targets keep refactor breakage low (0%-4.9% estimated across 5 rulepack refactors), and target-grouped canonical order puts sibling behaviors adjacent in diffs."
     governs = [ref.component("registry"), ref.component("verifier")]
     motivated_by = [ref.requirement("reason_for_each_test"), ref.constraint("no_silent_bypasses")]
@@ -52,7 +52,7 @@ ael.Decision("function_level_registry_contract") {
 ael.Decision("strict_initial_ratchet") {
     title = "Init scaffolds a strict ceiling ratchet"
     statement = "raison init selects up to 2 high-IDF source targets sorted by (is_init_file, doc_freq, path) (preferring non-__init__ files), disambiguates colliding summaries via class name, file stem then numeric suffix, emits deselected=true or allow-skip (plus no-target-reason when zero source functions ran) for partial/full deselected, skipped or empty-target tests, and sets max-cli-behaviors, max-unverified-behaviors, max-behaviors and max-cases to exact observed counts while leaving max-test-source-ratio opt-in."
-    rationale = "An immediate raison check after raison init passes with zero errors on the same machine, enforces a clear 1-in-1-out ratchet from day one with no magic headroom numbers, and avoids noisy ratio failures on small or shrinking repos."
+    rationale = "An immediate raison check on the same trace (or a fresh trace on the same machine) after raison init passes with zero errors, enforces a clear 1-in-1-out ratchet from day one with no magic headroom numbers, and avoids noisy ratio failures on small or shrinking repos."
     governs = [ref.component("registry"), ref.component("config")]
     motivated_by = [ref.constraint("no_silent_bypasses")]
 }

@@ -26,9 +26,12 @@ impl.Bind(ref.component("core")) {owns = [impl.glob("crates/raison-core/src/lib.
 
 ael.Component("config") {
     title = "Configuration"
-    statement = "Parses raison.toml and [ceilings], merges base ceilings under --base-config and reports config notices."
+    statement = "Parses raison.toml and [ceilings], merges base ceilings under --base-config and reports config notices, without any I/O."
     description = "crates/raison-core/src/config.rs"
     parent = ref.component("core")
+    forbids = [
+        ael.Forbid(ref.component("repo")) {per = _pure}
+    ]
 }
 
 ael.Component("registry") {
@@ -43,7 +46,7 @@ ael.Component("registry") {
 
 ael.Component("repo") {
     title = "Repository access"
-    statement = "Reads Git merge-base config, base registry and changed paths, reads trace files, and writes only raison.toml or behaviors.toml for init and fmt."
+    statement = "Reads Git merge-base config, base registry and changed paths (including workflow notices), normalizes repository-relative POSIX paths, reads trace files, and writes only raison.toml or behaviors.toml for init and fmt."
     description = "crates/raison-core/src/repo.rs"
     parent = ref.component("core")
     preserves = [ref.invariant("user_tree_never_mutated")]
@@ -51,7 +54,7 @@ ael.Component("repo") {
 
 ael.Component("lang") {
     title = "Language interface"
-    statement = "Defines the language seam and shared path, line-count, naming and harness-notice types."
+    statement = "Defines the language seam and shared line-count, harness-notice and behavior-naming types."
     description = "crates/raison-core/src/lang.rs"
     parent = ref.component("core")
 }
@@ -119,7 +122,7 @@ ael.Component("lang_crates") {
 
 ael.Component("lang_python") {
     title = "Python language crate"
-    statement = "Supplies Python path normalization, .py physical line counting, pytest harness notices and behavior naming, and houses the pytest runtime plugin."
+    statement = "Supplies .py physical line counting, pytest harness notices (conftest.py and pyproject.toml) and pytest node-ID behavior naming, and houses the pytest runtime plugin."
     description = "crates/raison-lang-python/"
     parent = ref.component("lang_crates")
     implements = [ref.interface("language")]

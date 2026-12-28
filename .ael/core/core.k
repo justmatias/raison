@@ -5,7 +5,7 @@ import ael.ref
 ael.Interface("language") {
     title = "Language seam"
     mechanism = "plugin"
-    statement = "A language crate supplies repository-relative POSIX path normalization, physical source and test .py line counting (excluding ignore-tests), harness/workflow notices and behavior naming."
+    statement = "A language crate supplies source and test file line counting (excluding ignore-tests), language harness notices and default behavior naming from test IDs."
     description = "Defined in crates/raison-core/src/lang.rs."
 }
 

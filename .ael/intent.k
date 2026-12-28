@@ -21,7 +21,7 @@ ael.Constraint("no_llm") {
 ael.Constraint("blocking_check") {
     title = "Block violations and refuse unjudgeable runs"
     category = "policy"
-    statement = "raison check exits 0 when every check passes, 1 on binding, orphan, skip, liveness, layer, ordering or ceiling violations, and 2 with no registry verdicts when any test fails or errors (including strict xpass), flags, TOML or trace JSON are invalid or unsupported, effective pytest ignore filters (CLI flags, addopts, PYTEST_ADDOPTS, or conftest.py collect_ignore/collect_ignore_glob) hide tests outside ignore-tests, the test invocation narrows collection to a subset of tests, or the self-check traces zero source functions on executed tests."
+    statement = "raison check exits 0 when every check passes, 1 on binding, orphan, skip, liveness, layer, ordering or ceiling violations, and 2 with no registry verdicts when any test fails or errors (including strict xpass), flags, TOML or trace JSON are invalid or unsupported, effective runner ignore filters (such as CLI flags, addopts, PYTEST_ADDOPTS or conftest.py collect_ignore/collect_ignore_glob) hide tests outside ignore-tests, the test invocation narrows collection to a subset of tests, or the self-check traces zero source functions on executed tests."
     scope = [ref.component("core"), ref.component("cli"), ref.component("python_runtime")]
 }
 
