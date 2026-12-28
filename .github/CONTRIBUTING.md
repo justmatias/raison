@@ -26,7 +26,7 @@ Then you can drop the `mise exec --` prefix. `mise tasks` lists the tasks.
 
 ## Make a change
 
-See [ARCHITECTURE.md](../ARCHITECTURE.md) for how to read the crates, module ownership and seams from `.ael/`.
+See [`.ael/README.md`](../.ael/README.md) for how to read the crates, module ownership and seams.
 Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check cannot enforce.
 
 1. Branch from `main` as `type/short-description`, for example `feat/config-parser`. The hooks refuse commits to `main`.
@@ -45,7 +45,7 @@ Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check c
 
 ## Architecture spec
 
-[`.ael/`](../.ael) is the [AEL](https://github.com/0xff-ai/ael) spec that [ARCHITECTURE.md](../ARCHITECTURE.md) points to. `mise run lint`, the pre-commit hook and CI check the code against it.
+[`.ael/`](../.ael/README.md) is the architecture spec, written in [AEL](https://github.com/0xff-ai/ael). `mise run lint`, the pre-commit hook and CI check the code against it.
 
 ```bash
 mise exec -- ael contract crates/raison-core/src/lib.rs   # what applies to one file

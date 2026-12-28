@@ -1,6 +1,6 @@
 # Agent guide for raison
 
-raison keeps every test tied to a trace-verified behavior in `behaviors.toml`, enforced in deterministic CI with layer rules and repo-wide ceilings. The contributor rules live in [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md), the architecture lives in [`.ael/`](.ael) (see [ARCHITECTURE.md](ARCHITECTURE.md)), and the design lives in [docs/spec.md](docs/spec.md); this file adds what an agent needs before it edits code.
+raison keeps every test tied to a trace-verified behavior in `behaviors.toml`, enforced in deterministic CI with layer rules and repo-wide ceilings. The contributor rules live in [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md), the architecture lives in [`.ael/`](.ael/README.md), and the design lives in [docs/spec.md](docs/spec.md); this file adds what an agent needs before it edits code.
 
 ## Setup, checks and pull requests
 
@@ -10,7 +10,7 @@ Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup (`mise`), th
 
 - **No shortcuts in Rust.** Workspace lints (`Cargo.toml`) run with `-D warnings`, tests included. Propagate errors with structured error types.
 - **Do not hand-edit lockfiles.** Update `Cargo.lock` with `cargo`, `crates/raison-lang-python/runtime/uv.lock` with `uv lock --directory crates/raison-lang-python/runtime`, and `rulepack.lock` with `rulepack packs upgrade`.
-- **Keep docs in sync.** When setup, commands, flags, crate seams, or contributor workflows change, update `docs/spec.md`, `.ael/`, `ARCHITECTURE.md`, `.github/CONTRIBUTING.md`, or `AGENTS.md` in the same pull request.
+- **Keep docs in sync.** When setup, commands, flags, crate seams, or contributor workflows change, update `docs/spec.md`, `.ael/`, `.github/CONTRIBUTING.md`, or `AGENTS.md` in the same pull request.
 - **No AI attribution.** Never add agent or model co-author trailers or generated-with footers to commits or pull requests.
 
 ## Architecture spec (AEL)

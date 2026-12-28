@@ -2,9 +2,8 @@
 
 **Status:** draft 9, 2026-12-27. High-level overview of the Option C design (trace-verified behavior
 registry with layer enforcement and repo-wide ceilings). Detailed architectural invariants,
-constraints, decisions, and crate boundaries live in [`.ael/`](../.ael) (see
-[ARCHITECTURE.md](../ARCHITECTURE.md)); the incremental build plan lives in GitHub issues
-`#27`–`#38`.
+constraints, decisions, and crate boundaries live in [`.ael/`](../.ael/README.md); the incremental
+build plan lives in GitHub issues `#27`–`#38`.
 
 ## Problem
 
@@ -84,16 +83,8 @@ max-cases = 700
 # max-test-source-ratio = 2.0
 ```
 
-## Implementation shape
+## Scope
 
-- **Rust workspace (`crates/raison-core/`, `crates/raison-lang-python/`, `crates/raison-langs/`,
-  `crates/raison-cli/`):** owns config/TOML and trace-JSON parsing, Git `merge-base` loading,
-  formatting, scaffolding, pure verification, ceiling exemptions, and reporting — with no test
-  runner orchestration.
-- **Thin Python runtime plugin (`crates/raison-lang-python/runtime/`):** Python 3.12+ `pytest11`
-  plugin (`--raison-trace=<file>`) using `sys.monitoring` for in-function tracing, phase/fixture
-  attribution, pre-deselection collection, ignore/narrowing guards, a child `sitecustomize.py`
-  subprocess shim, and `xdist` shard merging into one versioned trace JSON file.
 - **First version:** Python 3.12+ projects only; other languages plug in by implementing the
   lightweight language seam and emitting the same versioned trace JSON format.
 - **Not goals:** wrapping or replacing your test runner, writing tests, proving semantic redundancy
@@ -114,11 +105,6 @@ settling on Option C (nearly all labels came from blind multi-model agents, not 
 
 ## Known trade-offs
 
-- **Gaming below ceilings:** an agent can invent distinct summaries while under budget; mitigated by
-  tight `[ceilings]`, canonical target-grouped diffs, and `CODEOWNERS` on `behaviors.toml`,
-  `raison.toml`, `.github/workflows/`, and `conftest.py`.
-- **Assertion cramming:** merging unrelated scenarios into one test function is not mechanically
-  detectable; mitigated by registry review and existing complexity linters.
-- **Live duplicates:** target liveness catches removed/moved code and zero-target tests, not live
-  duplicates (16/17 deleted tests in `rulepack` PR `#720` still had live targets); duplicates are
-  curbed by reading `behaviors.toml` upfront, ceilings, and review.
+raison cannot tell whether a summary is honest, two live tests are duplicates, or one test crams in
+unrelated assertions. `tradeoff.deterministic_verdicts_vs_semantic_judgment` in
+[`.ael/reasoning.k`](../.ael/reasoning.k) records what limits each case.

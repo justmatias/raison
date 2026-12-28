@@ -2,7 +2,7 @@
 
 Every test needs a reason to exist. The name comes from "raison d'être".
 
-> No tool code yet. See [docs/spec.md](docs/spec.md) for the design overview, [ARCHITECTURE.md](ARCHITECTURE.md) for the [`.ael/`](.ael) architecture spec, and GitHub issues `#27`–`#38` for the MVP build plan.
+> No tool code yet. See [docs/spec.md](docs/spec.md) for the design overview, [`.ael/`](.ael/README.md) for the architecture spec, and GitHub issues `#27`–`#38` for the MVP build plan.
 
 ## Why
 

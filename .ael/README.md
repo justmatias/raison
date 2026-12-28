@@ -1,6 +1,19 @@
 # AEL specification for raison
 
-This specification models raison's Cargo workspace and Python runtime, and `ael check` verifies the code against it.
+This specification models raison's Cargo workspace and Python runtime, and `ael check` verifies the code against it. Read it with:
+
+```bash
+mise exec -- ael map                                 # components, boundaries and invariants
+mise exec -- ael inspect --kind decision             # why the design is this way
+mise exec -- ael inspect interface.trace_format      # one seam; also interface.language and interface.command_line
+mise exec -- ael inspect flow.trace_and_check        # how one traced test run becomes a verdict
+mise exec -- ael inspect component.lang_crates       # one component and the rules it must obey
+```
+
+Today the repository holds only the empty `raison-core` crate and the empty Python `raison` package. The spec declares the other components ahead of their code, which arrives with GitHub issues `#27`–`#38`.
+
+## Files
+
 
 - `intent.k`: language-agnostic requirements, constraints and the trust assumptions behind them (`fresh_ci_trace`, `reviewed_policy_files`).
 - `system.k`: top-level components, ownership globs and dependency boundaries.

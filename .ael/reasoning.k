@@ -111,6 +111,7 @@ ael.Decision("manifests_in_language_crates") {
 ael.Tradeoff("deterministic_verdicts_vs_semantic_judgment") {
     title = "Deterministic verdicts versus semantic judgment"
     statement = "Judging tests only from traces and declarations keeps verdicts reproducible but leaves redundancy and honest summaries to human review."
+    description = "Tight ceilings, canonical target-grouped diffs and CODEOWNERS limit gaming. Complexity linters and registry review limit assertion cramming. Target liveness catches moved or removed code but not live duplicates: 16 of the 17 tests deleted in rulepack PR #720 still had live targets."
     rationale = "In the rulepack experiments a gaming agent passed CI 5 out of 5 times, and a blind LLM review of the diffs caught 60% of those cases at 60% precision."
     via = [ref.component("verifier")]
     sides = [
