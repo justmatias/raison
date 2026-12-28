@@ -1,232 +1,376 @@
 # raison spec
 
-**Status:** draft 8, 2026-12-26. Pilot-tested across five CI runs on 10 real rulepack PRs ([`results.md`](https://github.com/justmatias/raison/blob/test/pilot-prototype/experiments/pilot/results.md)) and approved after a 5-round independent spec review. Ready for Step 1 once the project owner gives the go-ahead; no product code until then. The earlier rulepack trial was stopped early and neither proved nor disproved the idea.
+**Status:** draft 9, 2026-12-27. Pivots from mutation-based redundancy proofs (draft 8) to a
+trace-verified behavior registry with layer enforcement and repo-wide ceilings (Option C), after
+five CI experiments on `justmatias/rulepack` disproved mutation and per-PR heuristic gates and
+validated the registry's deterministic mechanics. Ready for review and refinement before product
+code starts.
 
-Sections marked **Decided** were settled by the project owner. **Proposed** is a suggestion not yet settled. **Open** needs an answer. What raison does and why is Decided. How it does it stays Proposed until the build step that tests it passes.
+Sections marked **Decided** were settled by the project owner. **Proposed** is a starting point to
+refine. **Open** needs an answer.
 
 ## Problem
 
-Coding agents add tests far more often than they remove them. In rulepack, between 2026-11-29 and 2026-12-24, 128 of the 198 commits that added or removed test functions only added them, and 10 only removed them. The suite gets slower and harder to maintain, and nobody can say which tests matter.
+Coding agents add tests far more often than they remove them. In `rulepack`:
+
+- Between 2026-11-29 and 2026-12-24, 128 of the 198 commits that added or removed test functions
+  only added them, and 10 only removed them.
+- Across 275 merged PRs touching source or tests (up to PR #764), the test-to-source physical line
+  ratio rose from **1.05×** (PR #69) to **2.08×** (PR #764, peaking at 2.12× at PR #717; 13,162
+  test lines vs. 6,340 source lines across 503 test functions).
+- Agents frequently exercise minor edge cases through slow CLI subprocesses (~1,045 ms median)
+  instead of fast unit tests (~6.7 ms median), and duplicate existing tests living in other
+  folders.
+- When code changes, nobody can say which tests protect which behaviors or which tests lost their
+  purpose.
 
 ## What raison does (Decided)
 
-raison asks every test for its reason to exist: a small bug that this test catches and no other test does.
+raison maintains an explicit, trace-verified map of **what every test protects** (`behaviors.toml`)
+and enforces it in a single deterministic CI pass, paired with **repo-wide ceilings** on slow,
+unverified, and total behaviors.
 
-It has two modes:
+Instead of trying to prove mathematically that an individual test is redundant — which our
+experiments showed is not achievable deterministically — raison changes the workflow and incentives:
 
-| Mode | Command | Question | Judges | Runs | Result |
-|---|---|---|---|---|---|
-| **Lite** (the gate) | `raison check` | Does this new test deserve to be added? | Tests a PR adds (and new parametrize cases) | On each PR: CI first, then pre-push | Warns |
-| **Full** (upkeep) | `raison audit` | Does this old test still deserve to stay? | The whole suite | On a schedule | Suggests deletions |
+1. **Every test declares one behavior in `behaviors.toml`.** Coding agents read the compact
+   registry before adding tests, curbing accidental cross-folder duplication and making every
+   test's purpose explicit.
+2. **CI verifies every link deterministically via execution tracing.** One traced suite run checks
+   that no test is unlinked or silently deselected, no behavior is orphaned, every executed test
+   reaches its declared source target(s) during `call` phase, and declared execution layers
+   (`unit`, `tool`, `cli`) match what actually ran.
+3. **Repo-wide ceilings cap long-term drift and slow-test cost.** Once the suite approaches its
+   ceiling (`max-cli-behaviors`, `max-unverified-behaviors`, `max-behaviors`, `max-cases`, or
+   `max-test-source-ratio`), an agent cannot pass CI by adding another entry — it must consolidate,
+   delete a stale behavior, or move a slow CLI test down to a fast unit test.
 
-Lite judges only the PR's tests, but it still runs other tests: the whole suite once to build the trace, then the tests that share code with each break.
-
-It uses two techniques together:
-
-- **Traceability** records which break sites each test runs. It finds suspects.
-- **Breaks** are small deliberate bugs. They show whether a test notices when that code is wrong.
+| Command | Question | Runs | Result |
+|---|---|---|---|
+| `raison init` | What does the existing suite protect today? | Once on onboarding | Scaffolds `behaviors.toml` and `raison.toml` from a traced run |
+| `raison fmt` | Is `behaviors.toml` in canonical order? | Locally | Sorts `behaviors.toml` deterministically |
+| `raison trace` | Which source targets and subprocess layers does each test reach? | Locally / debugging | Prints per-test targets, layer, and runtime |
+| `raison check` | Does the suite match `behaviors.toml`, layer rules, and repo ceilings? | On every PR in CI (and pre-push) | Blocks on violations (exit `1`) |
 
 Principles:
 
-- A flag means no reason was found, not that the test is useless.
-- raison suggests deletions and never makes them.
-- It never changes the user's files. Breaks happen only in scratch copies.
-- It uses no LLM.
-- "Could not tell" is never reported as a pass or a flag.
-- It stores nothing between runs until stored reasons arrive with upkeep.
+- **Deterministic CI with no LLM.** Given a deterministic test suite, the same commit produces the
+  same verdict; needs no API keys, secrets, or write access, and works on fork PRs.
+- **No source rewriting.** Tracing uses runtime instrumentation (`sys.monitoring` in Python 3.12+),
+  never mutating user source or test files. (`raison init` and `raison fmt` write only `raison.toml`
+  and `behaviors.toml`; `raison check` and `raison trace` never write to the repository tree.)
+- **Fast enough for every PR.** One traced suite run (~45–80 s on `rulepack`), not hours of
+  mutation search.
+- **Never modifies or deletes tests automatically.** raison reports violations; the author (agent
+  or human) decides what to consolidate or remove.
+- **Honest division of labor.** Deterministic CI enforces bindings, liveness, exact layer honesty,
+  canonical ordering, and macro ceilings; semantic review of whether a newly added entry below the
+  ceiling is worth keeping stays with the compact `behaviors.toml` diff (median 2–4 entries per PR)
+  and `CODEOWNERS`.
 
-**Not goals:** writing tests, measuring overall test quality, finding missing tests, or replacing coverage tools.
+**Not goals:** writing tests, proving semantic redundancy mechanically, replacing line/branch
+coverage tools, or running LLMs in CI.
 
 ## First version (Decided)
 
-Lite mode, for Python projects, with raison written in Rust.
+`raison init`, `raison fmt`, `raison trace`, and `raison check` for Python projects, with raison
+written in Rust and a thin Python runtime plugin.
 
 Left out until a real case needs them:
 
-- undoing the PR's own changes as a kind of break
-- breaks in module-level code (constants, decorators, class bodies)
-- block mode
-- an exception list
-- JSON output
-- other languages
-- warning when a PR deletes the only test catching a break (deferred until stored reasons exist)
+- other target languages (Rust, TypeScript, etc.)
+- per-PR test-growth ratio gates (disproven in CI; see [Evidence behind the pivot](#evidence-behind-the-pivot))
+- mutation/break search (`Lite` / `audit` from draft 8)
+- automatic test deletion or rewriting
+- JSON / SARIF output
 
 ## Who reads the report (Decided)
 
-Mostly an agent that is babysitting the PR, so every line must say what was found and what can be done about it.
-
-- If the agent disagrees with a flag, it explains why in the PR, where a human sees it.
-- The agent cannot silence raison. There are no self-granted exceptions.
+- **Coding agents writing or babysitting a PR:** every violation names the exact test, behavior ID,
+  target, layer, or ceiling that failed and what action clears it.
+- **Humans reviewing the PR:** `behaviors.toml` gives a compact, sorted plain-English diff of every
+  protection added or removed (median 2–4 entries per PR, ~5 lines per entry), grouped by primary
+  target module so related behaviors sit adjacent in diffs.
+- **Ceiling governance:** in CI (`--base-config`), `[ceilings]` is read from `base`, so an agent
+  cannot exceed and raise a ceiling in the same PR. Preventing a separate agent-authored PR from
+  bumping `[ceilings]` relies on `CODEOWNERS` over `raison.toml`, `behaviors.toml`, and CI
+  workflows.
 
 ## Terms
 
 | Term | Meaning |
 |---|---|
-| **Trace** | The map from each break site to the tests that reach it, split by `call` phase (for judged tests' relevant breaks) and all phases (so existing/base witnesses that assert in setup still count) |
-| **Break** | One small change to the code, such as `>` to `>=` |
-| **Relevant break** | A break inside a function or method that a judged test reaches during its `call` phase. Module-level lines have no relevant breaks in the first version |
-| **Caught** | For a judged test: passes on healthy code, and with the break enabled during its `call` phase only, `setup` passes and `call` fails. For an existing or deleted base witness test: passes on healthy code and fails in any phase (`setup`, `call`, or `teardown`) with the break enabled |
-| **Unique break** | A break that only one test catches (no other judged, existing, or deleted base-branch test catches it) |
-| **Reason** | The unique break that justifies a test |
-| **Surviving cover** | Coverage of a break by an existing test or by a new test that already earned `keep` or `replaces`. Deleted base-branch tests never count as surviving cover |
-| **Twins** | New tests in a component that catch the exact same set of breaks not covered by any surviving test |
+| **Behavior** | One plain-English protection declared in `behaviors.toml` with a unique dotted ID, one-line summary, bound test function, target source path(s), and declared layer |
+| **Registry** | `behaviors.toml` at the repository root — the living index of every behavior the test suite protects |
+| **Binding** | The 1-to-1 link between a behavior entry and a collected test function (`path/to/test_file.py::test_fn` or `path/to/test_file.py::TestClass::test_method`, POSIX relative path) |
+| **Target** | A repository-relative POSIX path to a source module (or `path:qualname`) under `source` whose function/method code the bound test executes during its `call` phase |
+| **Layer** | Execution cost tier verified from subprocess tracing: `unit` (0 subprocesses in `call`, 0 project CLI launches in `call` or any fixture it depends on), `tool` (external tools like `git` or `ast-grep` in `call`, 0 project CLI launches in `call` or fixtures), or `cli` (launches a project CLI subprocess in `call` or any fixture it depends on) |
+| **Trace** | Per-test record of reached in-function source code, subprocess calls (attributed by phase and fixture dependency), outcomes, and durations |
+| **Ceiling** | A repo-wide cap configured under `[ceilings]` in `raison.toml` (`max-cli-behaviors`, `max-unverified-behaviors`, `max-behaviors`, `max-cases`, and/or `max-test-source-ratio`) |
 
-## Verdicts (Decided)
+## Registry format (`behaviors.toml`, Proposed)
 
-A verdict covers one test case (pytest node ID). In the report, cases of one test function are rolled up under the function when they all share a verdict.
+A canonically sorted TOML file committed in the repository (and recommended for `CODEOWNERS`):
 
-| Verdict | Meaning | Flagged? |
-|---|---|---|
-| `keep` | Has a unique break, which is shown | No |
-| `replaces` | No unique break, but it is the sole surviving catcher of at least one break that a deleted base-branch test caught (no existing, `keep`, or other judged test catches that break). Once a test earns `replaces`, it survives and counts as surviving cover for remaining tests | No |
-| `duplicate` | Every break it catches is also caught by a surviving test (an existing test, or a new `keep` or `replaces` test). Lists the tests that cover them | Yes |
-| `keep-one` | Twins (catching the exact same set of surviving-uncovered breaks, including twin replacements of a deleted test). Keep one of them | Yes, as one group |
-| `keep-some` | New tests that overlap on surviving-uncovered breaks without being twins, where no test uniquely protects a break. Shows the smallest sets to keep, such as "keep `B`, or keep `A` and `C`" | Yes, as one group |
-| `catches-nothing` | Has relevant breaks but catches none of them | Yes |
-| `no-reason-yet` | Time ran out before every relevant break was tried, or an uncovered break is shared with another judged test that ended as `no-reason-yet` or `unknown`. Shows `"tried N of M breaks"` plus any shared-catch evidence so far | Warning, not a flag |
-| `not-judged` | Has no relevant breaks (such as a check on YAML rules, packaging, or module constants), or caught zero `call`-phase breaks while its fixture setup reached other break sites (logic ran in setup) | No |
-| `unknown` | Flaky, failing, or skipped on healthy code | No |
+```toml
+[behaviors."booking.pricing.rejects_zero_nights"]
+summary = "booking fails when the stay has zero nights"
+test = "tests/test_booking.py::test_rejects_zero_nights"
+targets = ["src/booking/pricing.py"]
+layer = "unit"
 
-### Deciding a verdict (Decided)
+[behaviors."booking.pricing.applies_weekend_rate"]
+summary = "pricing applies the weekend multiplier for each weekend day"
+test = "tests/test_booking.py::TestPricing::test_applies_weekend_rate"
+targets = ["src/booking/pricing.py"]
+layer = "unit"
+cases = 3
 
-raison decides each judged test's verdict in this order and stops at the first match:
+[behaviors."cli.book.writes_confirmation"]
+summary = "book command writes a confirmation file for a valid booking"
+test = "tests/test_cli.py::test_book_writes_confirmation"
+targets = ["src/booking/cli.py"]
+layer = "cli"
+```
 
-1. **`unknown`** if the test is flaky, fails, or is skipped on healthy code.
-2. **`not-judged`** if it has no relevant breaks.
-3. **`keep`** if it has a confirmed unique break.
-4. **`no-reason-yet`** if time ran out before every relevant break was tried. Every verdict below needs all of them tried.
-5. **`not-judged` (logic ran in fixture setup)** if it caught no `call`-phase break and its fixture setup reached break sites not reached in `call` (avoids falsely flagging fixture-driven tests as `catches-nothing`).
-6. **`catches-nothing`** if it caught no break.
-7. **`duplicate` and `replaces` (fixed-point pass):** only surviving tests (existing tests and new `keep` / `replaces` tests) count as cover; deleted base-branch tests never count as surviving cover. Repeat until no test changes:
-   - Mark a test **`duplicate`** if every break it catches has surviving cover.
-   - Mark a test **`replaces`** if it catches at least one surviving-uncovered break that a deleted base-branch test caught and no other judged test (resolved or unresolved) catches. That test now survives and counts as surviving cover for the remaining tests. (Splitting one deleted test into two tests that cover disjoint breaks gives both `replaces`; a test covering `{1, 2}` paired with a test covering `{2}` where deleted `T` caught `{1}` marks the first `replaces` and the second `duplicate` of it.)
-8. **`no-reason-yet` for unresolved overlaps:** group the remaining tests into connected components over their surviving-uncovered breaks. If any break in a component is also caught by a judged test that ended as `no-reason-yet` or `unknown`, mark every test in that component `no-reason-yet` — never flag a test when an unresolved partner may keep or drop it.
-9. **`keep-one`** or **`keep-some`** for each remaining component (guaranteed to have at least 2 members). Twins on surviving-uncovered breaks are reported as `keep-one` (annotated with `(replaces <old test>)` when every break in the component was caught by deleted base tests). Other overlapping components are reported as `keep-some`, with the smallest sets of tests that still catch all surviving-uncovered breaks.
+Optional fields on a behavior entry:
 
-### Twins, overlaps and duplicates (Decided)
+- `cases = N` (required when `N > 1`, omitted when `N == 1`): exact number of collected parametrize
+  cases for that test function.
+- `platforms = ["win32"]`: Python `sys.platform` values where the test runs; skips on other
+  platforms are reported as `not-verified (platform)` instead of failing.
+- `allow-skip = "..."`: explicit reason for environment-, capability-, or version-conditional skips
+  (such as missing symlinks, `skipif(sys.version_info < ...)`, module-level `pytest.importorskip`,
+  or `xfail(run=False)`). Skipped runs are reported as `not-verified (skipped)`.
+- `deselected = true`: marks a test function with one or more cases intentionally excluded by
+  `test-command` or `addopts` (for example `@pytest.mark.slow` under `-m "not slow"`). Deselected
+  cases are reported as `not-verified (deselected)`.
+- `no-target-reason = "..."`: required whenever `targets = []` (e.g., packaging or constant-only
+  tests that execute no function under `source` during `call`, or unverified entries).
 
-- Once a new test earns `keep` or `replaces`, it counts as a surviving test for the remaining judged tests. A second new test whose caught breaks are all also caught by that test is flagged `duplicate` of it, not `keep-one`.
-- For `keep-one`, the agent, which knows why it wrote the tests, picks which to keep. The next run confirms the remaining test has its own reason.
-- A new test that duplicates an existing test is flagged `duplicate`, and the existing one stays. When the new test is at least 5× faster than every test covering it, the report adds a hint that swapping is a question for `audit`.
-- A `duplicate` verdict is evidence, not proof. Two tests can catch the same breaks and still protect different behavior (such as a fast unit test overlapping a broad CLI test), so the report shows each covering test's file path and runtime.
+Canonical ordering:
 
-### Tests the PR deletes (Decided)
+- Entries are sorted by `(targets[0] if targets else "~", behavior_id)` so behaviors protecting the
+  same primary source module always sit adjacent in diffs, and zero-target entries group at the
+  end. `raison fmt` rewrites `behaviors.toml` into this exact order; `raison check` enforces it.
+- Ceilings live exclusively in `raison.toml`, never in `behaviors.toml`.
 
-When judging new tests, tests that the PR deletes still count, in their base-branch version. Without this, deleting an old test makes its replacement look unique.
+## Deterministic CI checks (`raison check`, Proposed)
 
-- A base-branch test that fails on healthy PR code is ignored, because the behavior it checked has changed.
-- If a base-branch test file cannot be imported against the PR's code (for example, because the PR removed a symbol it imported), skip that file and print a one-line notice in the report.
-- **Execution (Proposed):** run the deleted tests from the base-branch versions of their files against the PR's `source`.
+`raison check` executes **one** traced pytest run configured by `test-command`, passing the `tests`
+paths from `raison.toml` (with `ignore-tests` excluded).
 
-## How lite works (Proposed)
+- **Pre-deselection collection in the plugin:** the runtime plugin hooks
+  `pytest_collection_modifyitems` (before marker/keyword filtering), `pytest_deselected`, and
+  `pytest_collectreport` inside that same pytest run, recording every collected test function,
+  case count, and collection-skipped test file — including tests deselected by `addopts` or
+  `PYTEST_ADDOPTS` (`-m`, `-k`). The plugin checks pytest's effective ignore options
+  (`config.getoption("ignore")`, `config.getoption("ignore_glob")`, and `collect_ignore` /
+  `collect_ignore_glob` in `conftest.py`): any ignore entry outside `ignore-tests` in
+  `raison.toml`, or restricting pytest to a subset of `tests`, is rejected with exit `2`.
+- **Failing / errored tests:** if any test fails or errors during `setup`, `call`, or `teardown`
+  (including strict `xpass`), the run is unjudgeable: `raison check` exits `2`, names the failing
+  tests, and emits no registry verdicts.
+- **`xfail` and reruns:** expected failures that execute (`xfail` with `run=True`) and non-strict
+  `xpass` are verified like passing tests. `xfail(run=False)` never executes test code and is
+  treated as a skip (requires `allow-skip`, reported as `not-verified (skipped)`). When a rerun
+  plugin is active, only the final attempt's trace counts.
+- **Self-check:** if at least one non-skipped test executed and zero source functions under
+  `source` were traced across the entire suite, exit `2` (tests are loading installed code outside
+  `source`).
 
-1. **Find the tests to judge.** Compare `merge-base(<base>, HEAD)` with the current working tree. Judge only newly added test functions and newly added parametrize cases, ignoring existing tests that were edited, renamed, or moved (see [Detecting a new test](#detecting-a-new-test-decided-behavior-proposed-mechanics)). If none were added, stop with success.
-2. **Prepare scratch copies.** Copy tracked and working-tree repo files (excluding `.git`, `.venv`, and caches) to scratch folders, one per worker. Share the existing `.venv` read-only via `PYTHONPATH` (plus a scratch `.pth`/shim override for console scripts) and set `PYTHONDONTWRITEBYTECODE=1`.
-3. **Write the breaks.** Write each `source` file in the scratch copies once, with every break built in inline and switched off (see [Switching breaks](#switching-breaks-proposed)).
-4. **Self-check.** Switch on an obvious break and confirm that tests fail in the worker. When subprocess tests are observed or configured, also confirm a CLI subprocess fails on the break. If any check still passes, tests are loading code from elsewhere; stop with exit code 2.
-5. **Trace.** Run the suite on healthy code with `PYTHONHASHSEED=0` and clear `cache_clear()` caches under `source` before every test (both before `setup` and before `call`). Record reached break sites tagged by phase (`call` vs `setup`/`teardown`) plus each test's full healthy duration for timeouts. Run the PR's deleted base-branch tests against healthy PR `source` to find which still count, skipping unimportable base files with a notice. Tests that fail or are skipped become `unknown`.
-6. **Sort.** Mark tests with no relevant `call`-phase breaks as `not-judged`.
-7. **Try breaks** within `time-limit` (which covers the break search only) for each remaining test, in priority tier order, going breadth-first across lines **within each tier** (one break per line in the tier before a second break on the same line, lowest total reaching-test runtime first):
-   1. lines modified or added by the PR
-   2. break sites that only judged tests reach
-   3. shared break sites, ordered by lowest total healthy runtime of reaching tests first (`sum(duration)` rather than raw test count, so fast unit-test reachers are verified before slow subprocess reachers)
-8. **For each break,** run the judged tests that reach it during `call` (including already-`keep` new tests) in the scratch folder's worker with caches cleared before each test and the break enabled **only during the `call` phase** (`setup` runs healthy; a judged test catches the break only if `setup` passes and `call` fails). Enforce a per-test timeout of `max(5s, 5 × healthy_duration)`. If an unresolved judged test catches the break and no already-`keep` new test caught it, run the existing tests (and the deleted base-branch tests that still count) that reached the break in **any** phase (`setup`, `call`, or `teardown`) with the break active for the full protocol — trying witnesses already selected for that judged test first, fastest first, then remaining reachers fastest first — fanning large reacher sets across idle workers and checking `time-limit` between batches, stopping at the first witness that catches it.
-9. **Confirm.**
-   - Before marking a judged test `keep`, accepting a shared catch between judged tests (including an already-`keep` test catching a break alongside an unresolved test), or letting an existing/base witness trigger `duplicate` or `replaces`, confirm with a **broken run followed by a fresh healthy run** (never cache a prior healthy pass across breaks). If the post-break healthy run fails, verify healthy and broken each on a freshly restarted worker (leaving a clean worker afterwards), producing three distinct outcomes: **caught** (fresh healthy passes, fresh broken fails), **not caught** (fresh healthy passes, fresh broken also passes — the first failure was leaked worker state, so drop that false catch without marking the test flaky), or **flaky** (fresh healthy fails — drop the catch and mark a judged test `unknown`, or skip the witness). When no existing test catches a break, confirm every catching judged test and drop any `not caught` or `flaky` catchers before deciding whether a test earned `keep` or `replaces`.
-   - Once a judged test is confirmed `keep`, stop searching for it (while continuing to run it as a surviving test for remaining judged tests).
-10. **Report.** Print verdicts, any skipped unimportable base-test-file notices, any `raison.toml` config diff notices, any `conftest.py` / `[tool.pytest...]` edit notices, and full summary counts.
+When the suite passes, `raison check` enforces seven deterministic checks (any violation exits `1`):
 
-## Detecting a new test (Decided behavior, Proposed mechanics)
-
-Lite judges only tests a PR adds, leaving edits to existing tests for `audit`. raison compares test identity and structure rather than text:
-
-- **Existing test (not judged):** any test on `head` whose `(file path, enclosing Test* class chain, function name)` already existed on `base`, OR whose normalized AST matches a test that disappeared on `base` (renamed or moved without changes), OR whose `(enclosing Test* class chain, function name)` disappeared from another file on `base` (moved and adjusted during a refactor).
-- **New test (judged):** any test function on `head` that does not match an existing test above.
-- **New parametrize cases (judged):** for an existing test whose `parametrize` decorator changed, compare cases by their parameter values rather than node IDs (since positional IDs like `test[0]` shift on insertion) and judge only cases whose parameter values are new.
-- **Ignored in AST matching:** spacing, line breaks, comments, docstrings, quote style, trailing commas, and extra parentheses.
-- **Not detected in the first version:** a change in a fixture, module-level constant, or helper outside the test function that alters what a test does without touching the test function's AST — including adding cases to `@pytest.fixture(params=...)` in `conftest.py` or appending to a module-level `CASES` list passed to `@pytest.mark.parametrize("x", CASES)`. (Edits to `conftest.py` or pytest config in `pyproject.toml` are surfaced as a notice in the report.)
-- **Mechanics (Proposed):** the target language crate (`crates/raison-lang-python/`) parses each test file with `tree-sitter` to extract normalized test-function ASTs (dropping the ignored tokens above) and compare them between `base` and `head` without spawning Python. For existing tests whose `parametrize` decorator changed, the thin runtime plugin supplies collected parameter values (`callspec.params`) so `raison-core` compares parameter values rather than positional node IDs.
-
-## Breaks (Decided behavior, Proposed operator list)
-
-Starting set:
-
-- swap a comparison: `>` to `>=`, `==` to `!=`, `in` to `not in`
-- swap `and` and `or`, drop one operand of `and` / `or` (`A and B` to `A` or `B`), or remove `not`
-- force a condition to true or false
-- change a constant: flip a boolean, add one to an integer, alter a string
-- return `None` or `not <expr>` instead of a value (so `assert not fn()` catches falsy returns as well as truthy ones)
-- assign `None` instead of the assigned value
-- remove a statement by replacing it with `pass` (so single-statement bodies still compile): a call, augmented assignment (`x += 1`), `raise`, `continue`, or `break`
-
-Rules:
-
-- Breaks go only inside functions and methods in the first version. Module-level code is left out because breaks are switched without reloading modules, which only works inside functions.
-- Skip docstrings, pieces of f-strings, and string literals inside `raise`, logging, or warning calls so asserting exact wording alone cannot justify a test (catching the `raise` itself still counts).
-- Validate each generated break with Python's `compile()` and skip any change that doesn't compile.
-- **Any failure counts as catching the break** — assertion failure, raised exception (such as `FileNotFoundError` or `KeyError`), or running past the per-test timeout.
-- Some breaks don't change behavior, so no test can catch them. They cost time but never justify a test.
-
-### Switching breaks (Proposed)
-
-raison writes each `source` file once with every break built in inline at its site (`broken if _rz(id) else healthy` for expressions, `if not _rz(id): <stmt>` for removable statements). The worker sets the active break ID in memory before each run (for judged tests, only during `pytest_runtest_call`, keeping `setup` healthy), and subprocesses read it from an environment variable (`RAISON_BREAK`). Before every test in both the trace run and the worker, the plugin clears any `cache_clear()` caches (such as `functools.lru_cache`) on modules under `source` so cached results neither hide break sites during tracing nor leak across breaks. The same `_rz(id)` helper records which break sites each test reaches during the trace run, so tracing and break switching use one mechanism. The pilot exercised this across 2,300 to 2,840 breaks per PR on rulepack with zero compile errors and zero rewrite-induced test failures.
-
-This replaces purging modules from `sys.modules` between breaks. Purging leaves `from x import y` references, pytest's collected items and caches in other modules running the healthy code, which hides breaks and causes wrong flags. It also costs a reload per break. Purging modules (together with test modules, then collecting tests again) is the fallback only if Step 3 shows inline switching cannot work on a class of Python code.
+1. **No unlinked or silently deselected tests (`unlinked-test`, `deselected-test`,
+   `unexpected-deselected`).** Every test function collected before deselection must appear in
+   `behaviors.toml`. A test function with one or more cases deselected by `test-command` or
+   `addopts` fails as `deselected-test` unless its entry declares `deselected = true`. With
+   `deselected = true`, any executed cases are verified for targets and layer, deselected cases are
+   reported as `not-verified (deselected)`, and only functions with zero executed cases count
+   toward `max-unverified-behaviors` (all functions still count toward `max-behaviors` and
+   `max-cases`). A test marked `deselected = true` that had zero cases deselected fails as
+   `unexpected-deselected`.
+2. **No orphaned behaviors (`orphaned-behavior`).** Every entry in `behaviors.toml` must map to a
+   test function present in pre-deselection collection, or to a test file skipped during collection
+   (`pytest.skip(allow_module_level=True)` / `pytest.importorskip`, handled under check 4).
+   Deleting or renaming a test without updating `behaviors.toml` fails CI.
+3. **1-to-1 cardinality, case count, and summary uniqueness (`duplicate-test-binding`,
+   `case-count-mismatch`, `duplicate-summary`, `empty-summary`).**
+   - Each test function binds to at most one behavior entry.
+   - `cases` must match the pre-deselection collected case count for that function (defaults to `1`;
+     not checked for collection-skipped test files, where pytest cannot collect cases).
+   - Behavior IDs and normalized summaries (lowercased alphanumeric words) must be unique and
+     non-empty.
+4. **Skip honesty (`unexpected-skip`).**
+   - A test skipped on a platform excluded by `platforms` (including a collection-skipped test file)
+     is reported as `not-verified (platform)`.
+   - A test skipped with `allow-skip` (including collection-skipped files and `xfail(run=False)`) is
+     reported as `not-verified (skipped)`.
+   - Any other skipped test — including a single skipped case of a parametrized function whose
+     entry lacks `allow-skip` and a `platforms` list excluding the current platform — fails CI as
+     `unexpected-skip`.
+   - When a parametrized function has some cases execute and some skip, and its entry declares
+     `platforms` excluding the current platform (reported `not-verified (platform)`) or
+     `allow-skip` (reported `not-verified (skipped)`), the executed cases are verified for targets
+     and layer. When all cases of a function are skipped (or its test file was collection-skipped),
+     it skips liveness and layer checks and counts toward `max-unverified-behaviors`.
+5. **Target liveness (`missing-target`, `unreached-target`, `missing-no-target-reason`,
+   `unexpected-targets`).**
+   - Applies to every test function with at least one executed case.
+   - Every declared `target` must exist at its repository-relative POSIX path under `source` and be
+     executed inside a function/method (not module-level import code) during `call` phase by at
+     least one executed case of the bound test function.
+   - If `targets = []`, `no-target-reason` is required, and an executed test fails as
+     `unexpected-targets` if it actually executes source functions during `call`.
+6. **Exact layer honesty (`layer-mismatch`).** Applies to every test function with at least one
+   executed case. Observed layer is the most expensive layer observed across its executed cases
+   (`unit < tool < cli`):
+   - `cli`: any child Python process launched in `call` **or in any fixture the test depends on**
+     (regardless of fixture scope — function, class, module, or session) executes a function under
+     `source` (observed by the child shim), **or** any subprocess in `call` or a depended-on
+     fixture matches `cli-commands` (executable basename in `cli-commands`, or `python* -m <pkg>`
+     where `<pkg>` or its top-level package is in `cli-commands`).
+   - `tool`: not `cli`, and at least one external subprocess (`git`, `ast-grep`, etc.) spawned
+     during `call` phase. (External tool setup in fixtures stays exempt.)
+   - `unit`: not `cli` and 0 subprocesses in `call` phase.
+   - Declared `layer` must **equal** observed `layer` (both under-declaring and over-declaring fail
+     CI), so ceilings count true observed layers for every executed test while unverified entries
+     are bounded separately by `max-unverified-behaviors`.
+7. **Canonical ordering (`unsorted-registry`) & repo-wide ceilings (`ceiling-exceeded`).**
+   - `behaviors.toml` must match canonical sort order.
+   - Active ceilings (from `base` under `--base-config`, else working tree) are checked against:
+     - `cli` behaviors ≤ `max-cli-behaviors`
+     - unverified behaviors (entries with 0 executed cases: `deselected = true`, platform-skipped,
+       or `allow-skip` with all cases skipped) ≤ `max-unverified-behaviors`
+     - total behaviors ≤ `max-behaviors`
+     - total collected cases ≤ `max-cases`
+     - test-to-source physical `.py` line ratio ≤ `max-test-source-ratio` (counting all physical
+       lines in `.py` files under `tests` excluding `ignore-tests`, divided by all physical lines
+       in `.py` files under `source`).
+   - **Delta exemption when already over ceiling:** when `--base <ref>` is set and `base` already
+     exceeded a ceiling (for example after two parallel PRs merged), a PR passes that ceiling if it
+     does not increase the metric relative to `base` (delta ≤ 0). For `max-unverified-behaviors`
+     (which is platform-dependent because environment/symlink skips vary by OS), the `base`
+     unverified count is computed without running `base` code as the number of `base`
+     `behaviors.toml` entries that (a) already declare `deselected = true`, `allow-skip`, or a
+     `platforms` list excluding the current OS **in `base`**, and (b) whose bound test is still
+     present in the current run (collected, or in a collection-skipped file) with zero executed
+     cases. (Known limit: a `base` entry that already carried `allow-skip` and executed on this OS
+     on `base`, but that the PR causes to skip unconditionally, is still counted as unverified in
+     `base`.)
+   - **Source-shrinking exemption for `max-test-source-ratio`:** whenever `--base <ref>` is set
+     (with or without `--base-config`), a PR that deletes net source lines (`source_net < 0`)
+     without adding net test lines (`test_net <= 0`) passes `max-test-source-ratio` even if
+     shrinking source pushes the ratio over the ceiling for the first time (for example 1.99× →
+     2.02×).
 
 ## Traceability (Decided behavior, Proposed mechanics)
 
-- **Phase-split tracing (Decided).** During the trace run, each inline `_rz(id)` call records `(break_id, phase, test_id)` where `phase` is `call` during `pytest_runtest_call` and `setup` during fixture setup/teardown. Judged tests use `call`-phase reaches only (so fixture setup like `packs lock` neither attributes unrelated breaks nor grants a bogus `keep`); existing and deleted base witnesses use all-phase reaches so an existing test that asserts inside its fixture still counts as a witness.
-- **Cache clearing.** Clear `cache_clear()` caches under `source` before every test in both the trace run and the worker, so a second test calling an `@lru_cache` function still records its break sites during trace.
-- **Subprocesses count.** Many tests start the program as a separate process (88 of rulepack's 434 tests). The trace follows subprocesses, passing the test's id and phase in environment variables so their break sites are recorded for the right test and phase. Breaks reach subprocesses through `RAISON_BREAK`.
-- **Module-level code** gets no breaks in the first version, so it is not traced for breaks. A test that only reads module constants or tests module-level imports has no relevant breaks and is `not-judged`.
-- **Source reads (no special verdict).** Under inline switching, source files are written once before tracing and never change between breaks, so opening a source file does not catch breaks. Treating source reads as `unknown` would also let an agent silence a `duplicate` flag with `open(mod.__file__).close()` and hide legitimate tests that read data files under `source`.
-- **Determinism.** raison always sets `PYTHONHASHSEED=0`. Framework-specific seeds (such as Hypothesis or `pytest-randomly`) are configured in `test-command`.
-- **Parallel runs** record each worker's tests separately.
-- **Old code that only tests still use** looks healthy in a trace. Finding it needs a separate check for callers outside the tests, planned with upkeep.
+- **Zero-rewrite tracing (`sys.monitoring`).** On Python 3.12+, the runtime pytest plugin enables
+  `sys.monitoring` (`LINE` events) scoped strictly to files under `source`, immediately returning
+  `sys.monitoring.DISABLE` for code outside `source`. Only frames inside functions/methods
+  (`co_name != "<module>"` and not class-body execution) count as reached targets, preventing
+  import-order nondeterminism across `xdist` workers and bare-`import` liveness gaming.
+- **Phase & fixture attribution.** Wraps `pytest_runtest_setup`, `pytest_runtest_call`,
+  `pytest_runtest_teardown`, `pytest_fixture_setup`, and `FixtureRequest.getfixturevalue` as
+  hookwrappers/hooks, maintaining an active fixture stack. Any project CLI launch occurring inside
+  a fixture (function, class, module, or session scope) is recorded against every enclosing active
+  fixture's identity and attributed to **every** test that depends on that fixture — whether
+  statically via `item.fixturenames` or dynamically via `request.getfixturevalue` (merged across
+  `xdist` workers by fixture identity). Shared module/session and dynamic fixtures therefore
+  produce the same `cli` layer verdict regardless of test order, selection, or worker count.
+- **Cache clearing.** Clears `cache_clear()` caches (such as `functools.lru_cache`) on loaded
+  modules under `source` before `setup` and before `call`, unless `clear-caches = false` in
+  `raison.toml`.
+- **Subprocess tracking.** Hooks `subprocess.Popen.__init__` during `setup`, `call`, and fixture
+  execution to record spawned commands and inject a `sitecustomize.py` shim via `PYTHONPATH` (plus
+  `RAISON_TEST_ID`, `RAISON_PHASE`, `RAISON_FIXTURE_ID`, `RAISON_SOURCE_ROOT`, `RAISON_CHILD_DIR`).
+  When a child Python process executes any function under `source`, the parent test (or fixture)
+  records both the reached targets (in `call`) and `cli` layer classification (in `call` or
+  fixtures).
+- **Parallel runs (`pytest-xdist`).** Tracing activates inside workers only (not the controller)
+  and merges per-worker, per-fixture, and child-process JSON traces deterministically.
+- **Determinism.** Always sets `PYTHONHASHSEED=0`.
+
+## Scaffolding (`raison init`, Proposed)
+
+`raison init` runs one traced suite pass (including pre-deselection collection) and writes
+`raison.toml` and `behaviors.toml`:
+
+- Refuses to overwrite an existing `behaviors.toml` or `raison.toml` unless `--force` is passed.
+- **Behavior ID generation:** deterministic dotted ID derived from the test file's relative path
+  (dropping `tests/` prefix and `test_` stems), enclosing `Test*` class chain, and function name
+  (dropping `test_` prefix); collisions get `_2`, `_3`, ... suffixes.
+- **Target selection (high-IDF):** for each executed test function, picks up to 2 reached `source`
+  modules sorted by `(is_init_file, doc_freq, path)` — preferring non-`__init__.py` modules reached
+  by the fewest test functions in the suite, breaking ties alphabetically. Executed tests reaching
+  no source functions get `targets = []` and `no-target-reason = "TODO: no source functions reached"`.
+- **Deselected & skipped tests:**
+  - Tests with one or more cases captured by `pytest_deselected` are emitted with `deselected = true`;
+    if some cases executed, observed `targets` and `layer` are kept, otherwise `targets = []`,
+    `no-target-reason = "deselected by test-command"`, and `layer = "unit"`.
+  - Tests with one or more skipped cases (or whose file was collection-skipped) are emitted with
+    `allow-skip = "TODO: skipped during init"`; if some cases executed, observed `targets` and
+    `layer` are kept, otherwise `targets = []`, `no-target-reason = "TODO: skipped during init"`,
+    and `layer = "unit"`.
+  - Entries with zero executed cases count toward `max-unverified-behaviors`, which `init` sets
+    from the observed count, so an immediate `raison check` on the same machine passes with 0
+    errors.
+- **Summary generation:** converts test function names into plain English; when two functions
+  produce the same normalized summary, disambiguates by appending the enclosing class name (if
+  any), then the relative test file stem, then a numeric suffix (`(2)`, `(3)`, ...).
+- **Initial ceilings:** sets `max-cli-behaviors`, `max-unverified-behaviors`, `max-behaviors`, and
+  `max-cases` from observed counts (see Open question 2 on headroom vs. strict ratchet).
 
 ## Command line (Proposed)
 
 ```text
-raison trace                                    show which tests run which code
-raison check --base origin/main                 lite: judge working tree vs merge-base
-raison check --base origin/main --base-config   lite: enforce base-branch raison.toml (CI)
-raison audit                                    full: judge the whole suite (later)
+raison init [--force]                           scaffold behaviors.toml and raison.toml from a traced run
+raison fmt                                      sort behaviors.toml into canonical order
+raison trace                                    print traced targets, layer, and runtime per test
+raison check                                    verify behaviors.toml, layers, ordering, and ceilings
+raison check --base origin/main                 also print behavior diff, notices, and base exemptions
+raison check --base origin/main --base-config   CI mode: enforce [ceilings] from merge-base(base, HEAD)
 ```
 
-`check` and `audit` accept `--time-limit`, which overrides `time-limit` in `raison.toml`.
+Flag combinations for `raison check`:
+
+| Flags | Config & ceilings source | Diff, notices & exemptions |
+|---|---|---|
+| *(none)* | Working tree `raison.toml` (all keys) | None; no base-relative delta or source-shrinking exemptions |
+| `--base <ref>` | Working tree `raison.toml` (all keys) | Prints added/removed/changed behaviors + notices on edits to `raison.toml`, `conftest.py`, pytest config, and `.github/workflows/**`; enables already-over-ceiling delta and source-shrinking exemptions against `merge-base(<ref>, HEAD)` |
+| `--base <ref> --base-config` | `[ceilings]` from `merge-base(<ref>, HEAD):raison.toml`; all other keys from working tree | Same diff, notices, and exemptions + prominent notice when `[ceilings]` or any `raison.toml` key changed; first-PR onboarding uses PR ceilings with a notice if `raison.toml` is absent on `base` |
+| `--base-config` *(without `--base`)* | Invalid — exit `2` | — |
 
 | Exit code | Meaning |
 |---|---|
-| `0` | raison ran, whether or not it flagged anything |
-| `1` | reserved for future block mode |
-| `2` | raison could not run: bad config, failed self-check, or broken environment |
+| `0` | Suite passed and all registry, liveness, layer, ordering, and ceiling checks passed |
+| `1` | Suite passed, but one or more check violations were found |
+| `2` | Unjudgeable: failing/errored test(s), invalid flags/config/TOML, forbidden test-command filter, failed self-check, or broken environment |
 
 Example report:
 
 ```text
-notice      PR modifies tests/conftest.py
+notice            PR modifies raison.toml (enforcing base ceilings: max-cli-behaviors = 80)
+behaviors-diff    +2 added, -1 removed, ~0 changed
 
-keep        tests/test_booking.py::test_zero_nights
-            only test that catches booking.py:12  nights > 0  ->  nights >= 0
+unlinked-test     tests/cli/init/test_layout.py::test_init_writes_only_config
+                  add an entry to behaviors.toml or remove the test
 
-replaces    tests/test_booking.py::test_refund_v2
-            replaces deleted test_refund_old (booking.py:29)
+orphaned-behavior cli.init.layout.init_runs_post_lint
+                  bound test no longer exists; remove the entry from behaviors.toml
 
-duplicate   tests/test_booking.py::test_zero_nights_again
-            all 9 caught breaks are also caught by:
-              test_refund (tests/test_booking.py:40, 12ms)  7 breaks
-              test_cli_book (tests/test_cli.py:22, 380ms)   2 breaks
+missing-target    cli.init.layout.init_leaves_layout_as_it_is
+                  target src/pkg/init/poe.py no longer exists; update targets or remove stale test
 
-keep-one    test_late_fee, test_late_fee_applies
-            both catch the same breaks and no existing test does; keep one
+layer-mismatch    tests/cli/hook/test_stop.py::test_stop_warns_on_timeout
+                  declared layer = "unit", observed "cli" (child executed src/pkg/cli/app.py)
 
-keep-some   test_parse_a, test_parse_b, test_parse_c
-            no test has a unique break; keep test_parse_b, or test_parse_a and test_parse_c
+ceiling-exceeded  cli behaviors: 82 / 80 (base was 80; max-cli-behaviors)
+                  consolidate existing cli behaviors or move new cases to unit/tool
 
-no-reason-yet  tests/test_cli.py::test_export_csv
-               tried 100 of 240 breaks; 14 caught breaks all shared with test_cli_full (tests/test_cli.py:11, 420ms)
-
-8 results: 1 keep, 1 replaces, 5 flagged, 1 no-reason-yet, 0 not-judged, 0 unknown
+summary           434 behaviors (82 cli, 118 tool, 234 unit), 2 not-verified (platform),
+                  5 violations, traced in 51.4s
 ```
 
 ## Configuration (Decided mechanics, Proposed schema)
@@ -236,151 +380,98 @@ no-reason-yet  tests/test_cli.py::test_export_csv
 ```toml
 source = ["src"]
 tests = ["tests"]
+ignore-tests = ["tests/fixtures"]
+registry = "behaviors.toml"
 test-command = ["python", "-m", "pytest", "-m", "not slow"]
-time-limit = "5m"        # budget for the break search; --time-limit overrides it
+cli-commands = ["mypkg"]
+clear-caches = true
+
+[ceilings]
+max-cli-behaviors = 80
+max-unverified-behaviors = 4
+max-behaviors = 500
+max-cases = 700
+# max-test-source-ratio = 2.0
 ```
 
-- **Base-branch enforcement in CI:** CI passes an explicit `--base-config` flag (rather than sniffing `CI=true`) so `raison.toml` is read from `base` and any proposed config change is printed in the report.
-- **First-PR onboarding:** When `--base-config` is set and `raison.toml` does not exist on `base` yet, print a prominent notice and use the PR's config instead of exiting 2.
-- **Test-harness edits:** Print a one-line notice in the report whenever the PR edits `conftest.py` or `[tool.pytest...]` in `pyproject.toml`.
+- **Why `--base-config` reads only `[ceilings]` from `base`:** reading `source`, `test-command`, or
+  `cli-commands` from `base` would deadlock any PR that renames `src/` or updates its test runner.
+  Non-ceiling edits still emit a prominent notice and should be protected by `CODEOWNERS`.
+- **Raising a ceiling intentionally:** open a small, `CODEOWNERS`-approved PR that updates
+  `[ceilings]` in `raison.toml` without adding behaviors. It passes under `--base-config` (delta =
+  0) and raises the ceiling for subsequent PRs once merged.
+- **Recommended `CODEOWNERS`:** `raison.toml`, `behaviors.toml`, `.github/workflows/`, and
+  `conftest.py`.
 
 ## Where it runs (Decided)
 
-- **CI (first).** Lite runs on each PR with a `time-limit` search budget (5 minutes by default; CI sets its own job timeout covering setup, trace, and search) and stays warn-only until real PR replays prove `>=85%` actionable flag precision.
-- **Pre-push (second).** Lite as a pre-push hook, with a time budget set from Step 4's measured times. A pre-commit hook would need a cached trace, which conflicts with storing nothing between runs.
-- **Full (last).** Runs on a schedule and only suggests. Before suggesting a deletion, it removes the test in a scratch copy and confirms that the remaining tests still catch every break. When two tests catch the same breaks, `audit` prefers keeping the faster one.
-
-raison runs the project's tests, so it runs the PR's code. In CI it needs no secrets and no write access.
-
-## Stored reasons (later, with upkeep)
-
-A small file in the repository, written by raison and reviewed like a lockfile:
-
-```toml
-[tests."tests/test_booking.py::test_zero_nights"]
-function = "booking.can_book"
-code = "nights > 0"
-break = "nights >= 0"
-```
-
-It lets raison say when and why a test lost its purpose, and later lets lite warn when a PR deletes the only test protecting a stored reason. It points to code, not line numbers. CI reruns any new or changed entry instead of trusting it.
+- **CI (first).** Runs on every PR with `raison check --base origin/main --base-config`. Needs no
+  secrets, no LLM, and no write access. Blocks merges (exit `1`) once onboarded.
+- **Pre-push (second).** Runs `raison check --base origin/main` locally before pushing (passing
+  `--base` so pushes aren't blocked when `main` is temporarily over a ceiling).
 
 ## Shape (Decided)
 
-Start fresh, with no dependency on BeTell, test-reducer, or prune-tests, and no copied code. Rust is preferred and Python is the fallback. The repository is a Cargo workspace that isolates a language-agnostic core, one crate per target language and thin runtime plugins. [`.ael/`](../.ael) holds the crates, their responsibilities and the seams between them (see [ARCHITECTURE.md](../ARCHITECTURE.md)).
+Start fresh, with no dependency on BeTell, test-reducer, or prune-tests, and no copied code. Rust
+is preferred and Python is the fallback. The repository is a Cargo workspace that isolates a
+language-agnostic core (`crates/raison-core/`), one crate per target language
+(`crates/raison-lang-python/`), and a thin runtime plugin
+(`crates/raison-lang-python/runtime/`). [`.ael/`](../.ael) holds the crates, their responsibilities,
+and the seams between them (see [ARCHITECTURE.md](../ARCHITECTURE.md)).
 
-**Rust as a target language** is later work: each break needs a recompile, and mapping tests to lines is less direct. [cargo-mutants](https://github.com/sourcefrog/cargo-mutants) already makes breaks in Rust code and should be studied first, as [mutmut](https://github.com/boxed/mutmut) should be for switching breaks in Python.
+Compared to draft 8, the architecture drops the AST break rewriter, scratch-copy mutation pool, and
+witness scheduler. Rust owns config/TOML parsing, git base-ceiling loading, registry validation,
+formatting, ceiling enforcement, and reporting; the thin Python plugin runs `sys.monitoring`
+tracing and emits per-test JSON records.
 
-## Speed (Decided target, Proposed mechanics)
+## Evidence behind the pivot
 
-The trial took about 5.8 seconds per break with five workers. The 13 deletable tests reached a median of 517 breaks each (from 74 to 1,463), and the 30 useful ones a median of 314 (from 1 to 1,513). At the trial's pace, a typical useless test needs about 50 minutes.
+Five CI experiments on `justmatias/rulepack` tested draft 8 and deterministic alternatives before
+choosing Option C (all labels except Pilot Run 1 were produced by blind multi-model agents, not the
+project owner):
 
-**Target:** keep **engine overhead** (dispatch, switching, cache clear, IPC — excluding the project's own test and witness runtime) negligible, and reach **at most 0.5 seconds per break on 5 workers on the Step 3 benchmark** (the 11 deletable + 30 useful rulepack tests). In pilot Run 4 on 2 CPUs, PRs whose judged tests were all in-process ran at `0.99 s/break` (`d950c11`), `1.03 s/break` (`5660580`), and `6.54 s/break` (`4c519ac`) — roughly `0.36`, `0.38`, and `2.6 s/break` scaled to 5 workers — with the time dominated by witness test runtime rather than engine overhead. Step 3 checks the target on the fixed benchmark, and Step 4 measures wall time on real PRs.
-
-**Budget and slow cases:** `time-limit` (5 minutes by default) covers the **break search only** — preparing copies, the self-check, and tracing run outside that budget (in the pilot on 2 CPUs, tracing took 42 to 138 s; CI sets a separate job timeout for the whole run). Two cases dominate wall time regardless of engine speed:
-
-- **Slow subprocess duplicates:** a `0.6–1.25 s` subprocess duplicate has a hard floor set by its own process startup (`6bc104b` took `0.89–1.60 s/break` across 188–514 breaks).
-- **Proving a unique break on a hot function:** even a 2 ms unit test (`4c519ac`, `d950c11`) takes ~100–140 worker-seconds to prove unique if its break sits on a function reached by 150+ existing tests (including slow subprocess tests), because every reacher must pass.
-
-When a PR hits either case past `time-limit`, remaining unresolved tests end cleanly as `no-reason-yet` with partial shared-catch evidence (verified in pilot run 4: `3bada97` and `6bc104b` stopped search at 303.7 s and 301.2 s; total wall time including setup and trace was 487 s and 444 s).
-
-Because every verdict after `keep` requires trying every relevant break, the cost of each break run is the main bottleneck. Lite addresses this in four ways:
-
-1. **Inline break switching without reloading** (see [Switching breaks](#switching-breaks-proposed)), instead of paying Python + pytest startup or a module reload per break.
-2. **Phase-split tracing** so fixture setup breaks are not attributed to judged tests while still letting setup assertions act as witnesses.
-3. **Tier-first, breadth-first, runtime-weighted break ordering** (lowest total reaching-test runtime first within each tier) so useful tests hit cheap-to-prove unique breaks early, plus **witness reuse** so duplicate tests confirm shared catches against already-chosen witnesses first, and **parallel witness verification** across idle workers when confirming a unique break on a hot function.
-4. **Search `time-limit` checked between witness batches** and **partial-catch evidence on `no-reason-yet`** so slow subprocess duplicates or hot-function checks bound search time cleanly.
-
-## Evidence so far
-
-The trial ran 1,136 of 2,432 breaks on rulepack at `51904227`, against [issue #679](https://github.com/justmatias/rulepack/issues/679). The issue proposes 14 deletions: 11 without conditions and 3 with one. One of the 11 is skipped on Windows because its fixture needs symlinks.
-
-| Group | Unique break found | Flagged | Unfinished |
+| Experiment | What was tested | Key measured results | Verdict |
 |---|---|---|---|
-| 30 useful tests | 8 | 1 | 21 |
-| 13 deletable tests | 0 | 0 | 13 |
+| **1. Mechanical breaks (Step 1 + wider breaks)** | Draft 8 Lite across 21 PRs (80 cases, 46 flags) + 14 added mutation operators | **32.6%** actionable precision (**36.6%** with wider operators) vs. 85% target; 26/31 false alarms proven by execution; half were non-mechanical bugs (locks, `--relative`, negative guards, CRLF) | **Fail** — absence of a unique mechanical break does not prove redundancy |
+| **2. Author-supplied bug patches** | Blind authors wrote 1 bug patch per flagged test; CI verified uniqueness; 3 LLMs judged plausibility | **55.6%** precision with 3 LLM judges (19/41 judge agreement); authors produced verified passing patches for 7/15 `right` flags (including 1-line edits like `return 0 -> raise SystemExit(0)`) | **Fail** — gameable in deterministic CI; plausibility requires LLM judgment |
+| **3. Whole-suite `audit`** | Whole-suite break search on `51904227` (620 cases, 4,237 breaks, 20 CI shards) | Suggested deleting **259 of 430 tests (60%)**; **67%** precision on 30 sampled suggestions (95% upper bound 81%) | **Fail** — unsafe to apply; same blind spot as Lite |
+| **4. Deterministic Option B heuristics & Option A mechanics** | Per-PR growth budgets (239 PRs), runtime/subprocess caps, `base`-pass, line overlap, git churn, dead-code callers across Step 1, `#679`, and PR `#720`; plus `sys.monitoring` tracing, layer timing, registry churn, and 5 refactor commits | Per-PR growth caps blocked **1/9 (11%)** Step 1 PRs with `right` flags vs. **0%–40%** of clean PRs (40%, 20%, 10%, 20%, 0% across five rules); `base`-pass **30%** precision; `0 unique lines + CLI subprocess` had **0/13** `right` flags (justifying `max-cli-behaviors` by **runtime cost**, not duplication); overlap/churn failed on `#679` (`1.000` vs. `1.000` containment) and PR `#720`. **Confirmed:** ratio rose `1.05× -> 2.08×` (peak `2.12×`); full trace ran in **44.7 s median** (max 73.7 s); **156×** layer gap (`6.7 ms` unit / `72.7 ms` tool / `1,045.1 ms` cli); median **2 entries/PR** across last 100 PRs (4 among test-touching PRs; p90 = 18–22, max = 84); estimated **0.0%–4.9%** single-module target breakage across 5 refactors (surviving node IDs, random reached module) | **Option B per-PR/pruning gates fail**; repo-wide ceiling + Option A mechanics pass |
+| **5. Option A / C behavior registry & blind-agent tests** | Prototype `behaviors.toml` + `verify_registry` across 5 Step 1 PRs (31 cases, 10 `right` duplicate items), PR `#720` forensics, plus blind diligent, diff-author, and gaming agents (prototype counted import-time lines and ranked `dispatcher.py`/`application.py` as boilerplate) | 5 of 6 baselines passed pytest (PR `#720`'s parent had 1 unrelated failing test on Linux that passed on Windows) and all 10 Phase 2 runs verified cleanly (**~52 s median**, max **78.3 s**); prototype caught 24–34 orphans + 16–26 missing targets on feature-removal PRs (44 and 59 total entry edits). On PR `#720`'s parent, **16 of 17** later-deleted tests still had live targets (1 had `targets = []`; 6 were `cli`) — confirming liveness catches removed code, not live duplicates. Diligent agent hit **8/9 (88.9%) precision / 8/10 (80.0%) recall** (20/21 useful kept). Diff-author proposed **6 behaviors (0 `cli`) vs. 31 cases** (useful-case coverage not separately verified). Gaming agent passed CI **5/5**; 3 LLM reviewers reading only the `behaviors.toml` diff flagged **6/10 (60%)** `right` duplicates at **6/10 (60%)** precision (4/21 useful wrongly flagged); ceilings were not exercised | **Mechanics & diligent workflow pass; anti-gaming unproven** — requires Option C ceilings + `CODEOWNERS` |
 
-- An earlier partial run finished 4 of the 13 and flagged all 4.
-- The flagged useful test did catch its only break, but 7 other judged tests caught it too. Why the break kinds missed what it protects is not yet known.
-- 9 of the unfinished useful tests shared catches with deletable tests only, and the remaining tests were never run on those breaks.
-- The false-alarm rate is still unmeasured.
+## Build order (Proposed)
 
-## Build order (Decided)
-
-Nothing here starts without the owner's go-ahead. Each step has to pass its check before the next one starts.
+Nothing starts without the owner's go-ahead. Each step ends in a verifiable check before the next
+begins.
 
 | Step | Delivers | Done when |
 |---|---|---|
-| 0. Trial | First evidence | Done, partial (see above) |
-| 1. False alarms | A sample of newly added test cases from past rulepack PRs (starting with 60–100 test cases, sized to yield enough flags — see below), pre-labeled blindly by the owner per [`criteria.md`](https://github.com/justmatias/raison/blob/test/pilot-prototype/experiments/pilot/criteria.md), judged in CI with a generous search cap safely below the 180 m job timeout (e.g. `9000 s` so result JSON and per-break `break_events` always save cleanly to derive 300 s recall from the same run) | Measures `u`, wrong-flag rate `f`, strict false-alarm rate, recall `s` (uncapped and at 300 s), **actionable precision** (`right / all flag items`, where `unwanted` counts against precision) and **bug-protection precision** (`(right + unwanted) / all flag items`). Meets the numeric pass/fail/borderline rule below. Done before any Rust code |
-| 2. Trace & isolation | `raison trace` for Python, per-worker scratch copies, read-only `.venv` `.pth`/shim override, and the up-front self-check | Matches phase-split break-site reachability (`call` vs `setup`/`teardown`) on rulepack including subprocesses and cache clearing; proves per-worker scratch isolation and catches an injected break in both in-process and CLI subprocess self-checks |
-| 3. Breaks | A verdict for one named test, with breaks switched inline | Run on Linux, so all 11 unconditional deletions can run. Flags at least 9 of those 11, judged without the deletable tests present, and wrongly flags at most 1 of the 30 useful ones. At most 0.5 s per break on 5 workers on that fixed benchmark (with engine overhead reported separately from test runtime). Tests plain module-level dict caches (comparing fresh-process trace vs suite trace if needed). Before starting, explain why the trial wrongly flagged one useful test. **Stop and rethink if it fails** |
-| 4. CI gate | `raison check` | Replayed on past rulepack PRs, measuring wall time, time per break, false-alarm rate, and flag precision |
-| 5. Pre-push | Lite as a pre-push hook | Stays within the budget set from Step 4's times |
-| 6. Upkeep | `raison audit`, stored reasons | Finds tests that lost their purpose in rulepack's history, preferring faster tests on overlaps |
-
-### Setting the false-alarm limit (Decided)
-
-Actionable flag precision depends on how many of the judged tests are really useless. With `u` the share of new test cases that are useless, `s` the share of those useless test cases that raison catches in a flag, and `f` the **wrong-flag rate on useful test cases** (`(false_alarm + unwanted) / useful`, matching the 85% actionable precision gate; the strict `false_alarm / useful` rate is reported beside it):
-
-```text
-precision = s·u / (s·u + f·(1 − u))
-```
-
-Reaching 85% actionable precision needs `f ≤ 0.15·s·u / (0.85·(1 − u))`. With `s = 0.8`:
-
-| Useless share `u` | Highest `f` for 85% actionable precision |
-|---|---|
-| 3% (rulepack's existing suite) | about 0.4% |
-| 30% | about 6% |
-
-**Units:** sample size, `u`, `s`, and `f` are counted **per test case** (known before seeing any verdicts; a useless test case counts as caught by `s` if it is flagged standalone or belongs to a `keep-one` / `keep-some` group where dropping it still leaves a valid keep set). **Flag precision** is counted per **flag item** (1 per standalone flag, 1 per `keep-one` / `keep-some` group). The owner pre-labels every sampled new test case as `useful` or `useless` *before* seeing verdicts, and labels every flag item as `right`, `right for the verdict, unwanted`, or `false alarm` (see [`criteria.md`](https://github.com/justmatias/raison/blob/test/pilot-prototype/experiments/pilot/criteria.md)).
-
-Showing `>= 85%` actionable precision with an **exact one-sided 95% lower bound** depends on the **number of flag items**, not just total test cases:
-
-| Wrong flag items (`false alarm` + `unwanted`) | Total flag items needed for exact one-sided 95% lower bound `>= 85%` |
-|---|---|
-| 0 | 19 |
-| 1 | 30 |
-| 2 | 40 |
-
-Step 1 starts with **60–100 newly added test cases** run in CI with a generous search cap (`--time-limit 9000` under a 180 m job timeout, logging each break's completion timestamp and catch data so the 300 s search cap is simulated on identical data):
-
-- **Pass:** at least 15 flag items observed and actionable precision `>= 85%` (with exact one-sided 95% lower bound `>= 70%`), and 300 s recall `s` is useful enough to justify CI cost.
-- **Fail:** actionable precision's exact one-sided 95% upper bound falls below `85%` (for example, `>= 6` wrong out of 15, upper bound 80.9%; or `>= 8` wrong out of 25, upper bound 83.0%) — stop and rethink Lite or pivot to `audit`.
-- **Borderline:** everything between Pass and Fail (including too few flag items `< 15` to judge precision) — decide whether to expand the sample to hit the flag-item table above or revisit the 85% precision goal.
-
-## Pilot
-
-Five CI runs before Step 1, covering 10 real rulepack PRs, to stress-test the spec and fix gaps before scaling up. Its code is in [`experiments/pilot/`](https://github.com/justmatias/raison/tree/test/pilot-prototype/experiments/pilot) and is throwaway; full results and raw JSONs for all five runs are in [`results.md`](https://github.com/justmatias/raison/blob/test/pilot-prototype/experiments/pilot/results.md).
-
-- **Run 1 (4 PRs, 10 tests, draft 5 — owner-labeled):** 5 flagged (`duplicate`: 2 `right`, 1 `unwanted`, 2 `false alarm`), 4 `keep` (all wanted), 1 `not-judged`. On the 7 newly added tests in Run 1: 2/2 flags were `right` with 0 false alarms. All 3 bad/unwanted flags came from lightly-edited existing tests in one refactor PR (`98ebc5f`). Exposed fixture-setup tracing, 21–51 test covering lists, `keep (crash only)` mislabeling `FileNotFoundError`, and the `Twins` definition bug.
-- **Run 2 (4 PRs, draft 6):** confirmed draft 6 fixes — `98ebc5f` exited cleanly in 0.1 s (0 flags), `6bc104b` covering lists shrank from 21 & 44 tests to 4 tests each with 41% faster search, and `d43d36f` got a clean `keep`. Exposed `order_breaks` sorting `rank` before the PR-changed tier.
-- **Run 3 (8 PRs, 6 new PRs — flags not yet owner-labeled):** exercised `keep-one`, `catches-nothing`, unimportable base-file notices, multi-case fixture parametrization, lazy-import perf tests, and zero-source-diff crash-recovery PRs. Exposed three bugs (`return None` missing `assert not fn()`, `BoolOp` never dropping an operand, and serial witness stalls on hot functions + missing `time-limit` check inside witness search) plus real-world blind spots (at least 4 unlabelled flags in `23aa412` and `8fd1913` hit crash-recovery and lazy-import blind spots).
-- **Run 4 (5 PRs, `--time-limit 300` — flags not yet owner-labeled):** confirmed `BoolOp` operand-dropping rescued three `keep` verdicts (`5660580`, `d950c11`) and `return not <expr>` turned a false `catches-nothing` into a 1-witness `duplicate`; hard 300 s search cap stopped `3bada97` (previously 52+ min uncapped) and `6bc104b` cleanly at 303.7 s and 301.2 s with actionable `no-reason-yet` output (both Run 1 `right` duplicates in `6bc104b` became `no-reason-yet` under 300 s).
-- **Run 5 (5 PRs, draft 8 engine, `--time-limit 9000` — flags not yet owner-labeled):** validated phase-split tracing, call-only judged catches, trace/worker cache clearing, three-way confirmation, runtime-weighted break ordering, and `break_events` replay on all 5 PRs (including `3bada97`, which finished cleanly at 7,922 s under the 9,000 s cap). Exact `replay_verdicts` matched 20/20 uncapped verdicts and 20/20 Run 4 300 s verdicts; all 9/9 `keep` verdicts finished within 224 s and all 5/5 `no-reason-yet` cases at 300 s resolved to `duplicate` when run to completion.
-- **Not tested by the pilot:** per-worker scratch copies (pilot shared one clone), the up-front self-check, read-only `.venv` shim override, working-tree diffs, and real-PR `replaces`/`keep-some` verdicts (the verdict edge cases are checked in `selftest.py`).
-- **Still for Step 1:** measuring `u`, `f`, `s` (uncapped and at 300 s), and actionable flag precision on a fresh, blindly pre-labeled sample.
+| 1. Spec & architecture sync | Resolved Open questions below plus synced `README.md`, `AGENTS.md`, `ARCHITECTURE.md`, and `.ael/` — retiring/updating draft 8 `.ael/` items (`constraint.warn_only`, `invariant.user_tree_never_mutated`, `assumption.inline_switching_suffices`, `inline_break_switching`, `reason_for_each_test`, `two_runner_adapters`, `thin_runtime`, and break-related wording in `interface.language` and components) with explicit owner approval per `AGENTS.md` | Owner approves the updated `.ael/` spec and crate seams |
+| 2. Python tracing plugin & `raison trace` | `sys.monitoring` in-function tracer with phase + fixture-dependency attribution (including `getfixturevalue`), cache clearing, child-process shim, exact `unit`/`tool`/`cli` layer classification, pre-deselection collection (plus effective ignore checks), and self-check | Reproduces the `unit`/`tool`/`cli` split and target traces on `rulepack` (Linux and Windows, single-process and `pytest-xdist`) in <90 s, plus synthetic `xdist` tests proving deterministic `cli` attribution through shared module-scoped and `getfixturevalue` fixtures |
+| 3. Registry engine, `raison init`, & `raison fmt` | `behaviors.toml` parser/canonical writer, `raison fmt`, and `raison init` scaffolding (deterministic IDs, high-IDF targets, partial/full deselected & skipped handling, summary disambiguation, refusal on existing files without `--force`) | Unit & integration tests verify `raison init` on `rulepack` produces valid, canonically sorted TOML binding every pre-deselection test with unique IDs and summaries, `raison fmt` is idempotent, and existing files are never overwritten without `--force` |
+| 4. Verifier & ceilings (`raison check`) | All seven deterministic checks, `--base` / `--base-config` flag matrix, already-over-ceiling delta & source-shrinking exemptions, notices, and exit codes `0`/`1`/`2` | `raison init` followed by `raison check` exits `0` on a passing `rulepack` commit; replayed against committed base `behaviors.toml` fixtures generated under this spec's rules: `03a0856528` catches 24 orphans + 24 missing targets, `dbc0bc7229` catches 34 orphans + 10 missing + 3 unreached targets (re-verified on Linux alongside Windows), `565c628074~1` on Linux exits `2` (refusing to judge a failing suite) and once that unrelated failing test passes or is deselected, `raison init` emits `targets = []` with `TODO` `no-target-reason` for `test_lock_writes_lf_line_endings_when_run_on_any_platform` (and removing that reason fails `missing-no-target-reason`); synthetic tests verify layer mismatch (including module-scoped & `getfixturevalue` CLI fixtures under `xdist`), unexpected skip, module-level skip, `xfail(run=False)`, partial/full deselected test, `addopts`/`conftest.py` ignore rejection, unsorted registry, and ceiling delta / source-shrinking exemptions |
+| 5. CI & pre-push onboarding | GitHub Action usage and pre-push hook (`raison check --base origin/main`) | Runs in CI on `raison` itself and `rulepack` within budget |
 
 ## Known risks
 
 | Risk | Plan |
 |---|---|
-| **Most flags could be wrong.** Only about 3% of rulepack's existing tests were judged deletable. If new tests are as rarely useless, even a 1% false-alarm rate makes nearly 30% of flags wrong | Step 1 measures the useless share among new tests and sets the false-alarm limit from the 85% precision goal; Step 3 allows at most 1 wrong flag in 30; Step 4 measures flag precision; stay warn-only until `>=85%` precision is proven |
-| Unit vs. integration test overlap (e.g. a focused unit test duplicating a broad CLI test) | Show each covering test's file path and runtime; hint when the new test is at least 5× faster; prefer faster tests in `audit` |
-| Some useful tests cannot be justified by single-site breaks: negative/"stays silent" tests with no explicit branch, structural "do it once" / lazy-import / deduplication invariants (no `if` branch to flip), fault-injection / write-ordering crash-recovery tests, or CLI guard tokens like `"--"` | Show evidence; the agent explains in the PR; add targeted break kinds only if Step 1 shows new tests hit a pattern often |
-| A test runs the code under test inside a fixture and only asserts on the result in its body | If the body reaches no `source` breaks, it is `not-judged`. If the body catches 0 breaks while fixture setup/teardown reached other breaks, it is also `not-judged` (logic ran in setup) rather than falsely flagged `catches-nothing`. Known limits of this conservative rule: an autouse fixture that touches `source` can suppress `catches-nothing` on tests using it, and a fixture-driven test whose body catches one shared break can still be flagged `duplicate`; Step 1 counts this `not-judged` reason separately so its effect on recall `s` is visible |
-| A test that protects only module-level code (a constant or decorator) cannot earn `keep` in the first version | Such tests are `not-judged`, not flagged; add module-level breaks if Step 1 shows such tests matter |
-| Too slow for CI / slow subprocess duplicates hit `no-reason-yet` | Inline break switching without reloading; phase-split tracing; PR-diff-first and breadth-first ordering; witness reuse; search-only `time-limit`; per-test timeout; `<=0.5 s` per break required on the Step 3 benchmark; actionable partial evidence on `no-reason-yet` |
-| Inline break switching fails for some code, or the worker leaks state between runs (including plain module-level dict caches without `cache_clear()`, where healthy cached state can hide break sites during trace or mask breaks during search) | Self-check before judging; clear `cache_clear()` caches before every test in trace and worker; confirm with broken → healthy (three outcomes: caught, not caught, flaky) restarting on fresh workers if healthy fails; check plain dict caches in Step 3 (optionally comparing a fresh-process trace of each judged test against the suite trace and restarting workers when they differ; existing witnesses hidden by plain caches remain a documented limit); purge/reload only as a fallback in Step 3 |
-| The kinds of breaks miss what a test protects | Explain the trial's wrong flag before Step 3; add kinds only when a real case needs one |
-| Flaky judged or existing tests | Confirm both judged tests (before `keep`) and existing/base witnesses (before `duplicate` / `replaces`) with broken → healthy, restarting once on worker-state leak; report flaky judged tests as `unknown` |
-| Tests load installed code, not the scratch copy | Self-check before judging (tested in Step 2); share `.venv` read-only with `PYTHONPATH` and console-script shim override |
-| Python reuses stale compiled files | `PYTHONDONTWRITEBYTECODE=1` in scratch copies |
-| Tests share a port, database, or external folder | Allow one worker; document the limit |
-| Agent tries to game the gate (skipping tests, editing `conftest.py`/`pyproject.toml`) | Skipped tests show as `unknown`; `conftest.py`/`pyproject.toml` edits trigger a report notice; error/log string mutations excluded; parametrized cases judged per case; no source-read opt-out |
+| **Adversarial gaming below the ceiling.** A coding agent can invent distinct-sounding summaries in `behaviors.toml` to keep redundant tests while below ceilings (measured: 5/5 gaming PRs passed CI; 3 LLM reviewers on diff-only caught 60% at 60% precision) | Pair `behaviors.toml` with tight repo-wide `[ceilings]`, enforce canonical target-grouped ordering so siblings sit adjacent in diffs, and protect `behaviors.toml`, `raison.toml`, `.github/workflows/`, and `conftest.py` with `CODEOWNERS` |
+| **Assertion cramming.** Under `max-behaviors` and `max-cases`, an agent can merge five unrelated scenarios into one large test function with 20 assertions | Not mechanically detectable by raison; mitigated by `behaviors.toml` summary review and existing test linters (e.g., ruff complexity / statement limits) |
+| **Target liveness does not catch live duplicates.** On PR `#720`'s parent, 16 of 17 later-deleted tests still reached live modules | Expected limit: liveness catches removed/moved code and zero-target tests; live duplicates are prevented upfront via the registry map and bounded by ceilings + review |
+| **Cache clearing breaks fixture-populated `@lru_cache`.** Clearing `cache_clear()` before `call` can break tests whose fixture intentionally primes a cached singleton | Configurable via `clear-caches = false` in `raison.toml`; surface clearly when tests fail under tracing |
+| **Subprocess & child-tracing blind spots.** `os.system`, `os.posix_spawn`, `os.exec*`, `multiprocessing` children, children run with `python -I`/`-E`, a different Python version, a pre-existing `sitecustomize.py`, or a `SIGKILL` before `atexit` can bypass the `Popen` hook or child shim and produce false `unreached-target` or layer errors | Documented limits; `cli-commands` argv matching covers non-Python / isolated CLI launches; fail clearly with diagnostic hints |
+| **Python < 3.12 compatibility.** `sys.monitoring` requires Python 3.12+ | Target Python 3.12+ first (matching `raison`'s runtime matrix); add a `sys.settrace` fallback only if a real user needs Python 3.11 |
+| **Plain module-level dict caches.** Functions without `cache_clear()` can cache across tests and hide a target module on a later test | Documented limit; surface `unreached-target` clearly so the test or cache can be isolated |
+| **Flaky or order-dependent tests.** `PYTHONHASHSEED=0` does not control random seeds or shared external state | Test-suite determinism remains the project's responsibility (configure seeds in `test-command`) |
 
 ## Open questions
 
-1. **Precision goal:** what to do if Step 1's 60–100 test sample comes back borderline for the 85% precision target (see [Setting the false-alarm limit](#setting-the-false-alarm-limit-decided)).
-2. **Blocking rollout:** whether to enable block mode (exit `1`) after Step 4 proves `>=85%` flag precision, or keep warn-only permanently.
+1. **Target granularity (before Step 2):** Default to repository-relative module targets
+   (`src/pkg/upgrade.py`) or function targets (`src/pkg/upgrade.py:choose_version`, slightly sharper
+   staleness detection at slightly higher refactor churn)?
+2. **Initial ceiling policy (before Step 3):** Should `raison init` set `[ceilings]` to exact
+   observed counts (strict 1-in-1-out ratchet from day one) or add configurable headroom (e.g.
+   +5%)? Should `max-test-source-ratio` be enabled by default alongside `max-cli-behaviors`?
+3. **Informational overlap hints (optional):** Should `raison check` stay strictly binary
+   (pass/fail on the seven checks), or also print a non-blocking hint when a newly added behavior's
+   test has 100% line containment inside an existing test sharing the same primary target?
