@@ -8,6 +8,12 @@ import ael.ref
 _isolated = [ref.decision("cargo_crate_isolation")]
 _pure = [ref.decision("pure_decision_modules")]
 
+# `repo` does the I/O and `engine` calls it, so a pure module imports neither.
+_pure_boundaries = [
+    ael.Forbid(ref.component("repo")) {per = _pure}
+    ael.Forbid(ref.component("engine")) {per = _pure}
+]
+
 ael.Component("core") {
     title = "Core"
     statement = "Verifies, scaffolds, formats and reports the behavior registry without knowing any target language."
@@ -26,12 +32,11 @@ impl.Bind(ref.component("core")) {owns = [impl.glob("crates/raison-core/src/lib.
 
 ael.Component("config") {
     title = "Configuration"
-    statement = "Parses raison.toml and [ceilings], merges base ceilings under --base-config and reports config notices, without any I/O."
+    statement = "Parses raison.toml, merges base ceilings, renders the initial file for init and reports config notices, without any I/O."
     description = "crates/raison-core/src/config.rs"
     parent = ref.component("core")
-    forbids = [
-        ael.Forbid(ref.component("repo")) {per = _pure}
-    ]
+    implements = [ref.interface("config_format")]
+    forbids = _pure_boundaries
 }
 
 ael.Component("registry") {
@@ -39,22 +44,21 @@ ael.Component("registry") {
     statement = "Parses behaviors.toml, sorts entries into canonical order and scaffolds entries for init, without any I/O."
     description = "crates/raison-core/src/registry.rs"
     parent = ref.component("core")
-    forbids = [
-        ael.Forbid(ref.component("repo")) {per = _pure}
-    ]
+    implements = [ref.interface("registry_format")]
+    forbids = _pure_boundaries
 }
 
 ael.Component("repo") {
     title = "Repository access"
-    statement = "Reads Git merge-base config, base registry and changed paths (including workflow notices), normalizes repository-relative POSIX paths, reads trace files, and writes only raison.toml or behaviors.toml for init and fmt."
-    description = "crates/raison-core/src/repo.rs"
+    statement = "Performs all of the core's Git and file access, and writes only raison.toml and behaviors.toml."
+    description = "crates/raison-core/src/repo.rs; reads trace files, merge-base config, the base registry and changed paths (including workflow notices), and normalizes repository-relative POSIX paths."
     parent = ref.component("core")
     preserves = [ref.invariant("user_tree_never_mutated")]
 }
 
 ael.Component("lang") {
     title = "Language interface"
-    statement = "Defines the language seam and shared line-count, harness-notice and behavior-naming types."
+    statement = "Defines the language seam and its shared line-count, index-file, harness-notice and behavior-naming types."
     description = "crates/raison-core/src/lang.rs"
     parent = ref.component("core")
 }
@@ -64,9 +68,7 @@ ael.Component("trace") {
     statement = "Defines and parses the versioned trace JSON protocol emitted by language tracer plugins, without any I/O."
     description = "crates/raison-core/src/trace.rs"
     parent = ref.component("core")
-    forbids = [
-        ael.Forbid(ref.component("repo")) {per = _pure}
-    ]
+    forbids = _pure_boundaries
 }
 
 ael.Component("engine") {
@@ -81,9 +83,7 @@ ael.Component("diff") {
     statement = "Compares base and head behaviors.toml entries to compute behavior diffs, without any I/O."
     description = "crates/raison-core/src/engine/diff.rs"
     parent = ref.component("core")
-    forbids = [
-        ael.Forbid(ref.component("repo")) {per = _pure}
-    ]
+    forbids = _pure_boundaries
 }
 
 ael.Component("verifier") {
@@ -91,9 +91,8 @@ ael.Component("verifier") {
     statement = "Runs all deterministic binding, orphan, skip, liveness, layer, ordering and ceiling checks with base exemptions as a pure function."
     description = "crates/raison-core/src/engine/verify.rs"
     parent = ref.component("core")
-    forbids = [
-        ael.Forbid(ref.component("repo")) {per = _pure}
-    ]
+    satisfies = [ref.requirement("bounded_suite")]
+    forbids = _pure_boundaries
 }
 
 ael.Component("report") {
@@ -102,9 +101,7 @@ ael.Component("report") {
     description = "crates/raison-core/src/report.rs"
     parent = ref.component("core")
     satisfies = [ref.requirement("actionable_report")]
-    forbids = [
-        ael.Forbid(ref.component("repo")) {per = _pure}
-    ]
+    forbids = _pure_boundaries
 }
 
 # Every language crate is a child of `lang_crates`, which forbids itself, so no
@@ -113,6 +110,7 @@ ael.Component("report") {
 ael.Component("lang_crates") {
     title = "Language crates"
     statement = "Groups the self-contained crates that each add one target language."
+    satisfies = [ref.requirement("pluggable_languages")]
     forbids = [
         ael.Forbid(ref.component("lang_crates")) {per = _isolated}
         ael.Forbid(ref.component("langs")) {per = _isolated}
@@ -134,6 +132,7 @@ ael.Component("cli") {
     title = "Command line"
     statement = "Parses arguments for init, fmt, trace and check, maps outcomes to exit codes 0, 1 and 2, and calls the core."
     description = "crates/raison-cli/"
+    implements = [ref.interface("command_line")]
     uses = [ref.component("core"), ref.component("langs")]
     forbids = [
         ael.Forbid(ref.component("lang_crates")) {per = _isolated}

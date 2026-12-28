@@ -5,7 +5,8 @@ The architecture lives in [`.ael/`](.ael) and `ael check` compares the code with
 ```bash
 mise exec -- ael map                                 # components, boundaries and invariants
 mise exec -- ael inspect --kind decision             # why the design is this way
-mise exec -- ael inspect interface.trace_format      # one seam; also interface.language
+mise exec -- ael inspect interface.trace_format      # one seam; also interface.language and interface.command_line
+mise exec -- ael inspect flow.trace_and_check        # how one traced test run becomes a verdict
 mise exec -- ael inspect component.lang_crates       # one component and the rules it must obey
 ```
 

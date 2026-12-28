@@ -44,7 +44,7 @@ with **repo-wide ceilings** in `raison.toml`.
 | Command | Purpose | Runs |
 |---|---|---|
 | `pytest --raison-trace=<file>` | Run your test suite once with the Python tracer plugin to emit a versioned trace JSON | Existing CI test step & locally |
-| `raison init --trace <file>` | Scaffold `raison.toml` and `behaviors.toml` from a trace file (strict ratchet ceilings) | Once on onboarding |
+| `raison init --trace <file>` | Scaffold `raison.toml` and `behaviors.toml` from a trace file (strict ratchet ceilings); needs `--force` to overwrite them | Once on onboarding |
 | `raison fmt` | Sort `behaviors.toml` into canonical target-grouped order | Locally |
 | `raison trace --trace <file>` | Print each test's traced targets, layer, and runtime from a trace file | Locally / debugging |
 | `raison check --trace <file>` | Verify registry, liveness, layers, ordering, and ceilings (strictly binary pass/fail) | CI (`--base origin/main --base-config`) and pre-push (`--base origin/main`) |
@@ -53,6 +53,8 @@ Exit codes: `0` pass, `1` check violations, `2` unjudgeable run (failing tests, 
 trace JSON, forbidden ignore or narrowed test invocation, or failed self-check).
 
 ## What the files look like
+
+Neither file format promises compatibility before raison 1.0.
 
 `behaviors.toml` (canonically sorted by primary target, then ID):
 
@@ -72,6 +74,7 @@ tests = ["tests"]
 ignore-tests = ["tests/fixtures"]
 registry = "behaviors.toml"
 cli-commands = ["mypkg"]
+clear-caches = true
 
 [ceilings]
 max-cli-behaviors = 80

@@ -5,35 +5,75 @@ import ael.ref
 ael.Interface("language") {
     title = "Language seam"
     mechanism = "plugin"
-    statement = "A language crate supplies source and test file line counting (excluding ignore-tests), language harness notices and default behavior naming from test IDs."
-    description = "Defined in crates/raison-core/src/lang.rs."
+    statement = "A language crate supplies source and test line counting, index-file recognition, harness notices and default behavior names from test IDs."
+    description = "Defined in crates/raison-core/src/lang.rs. Line counts exclude ignore-tests. An index file only re-exports or groups other modules, such as Python's __init__.py, and raison init avoids it as a target."
 }
 
 ael.Interface("trace_format") {
     title = "Versioned trace file protocol"
     mechanism = "format"
-    statement = "A language tracer plugin emits a versioned JSON trace file carrying pre-deselection counts, collection-skipped files, ignore/narrowing errors, per-case outcomes, reached in-function targets, observed layers and durations, which raison-core parses without invoking any test runner."
-    description = "Defined in crates/raison-core/src/trace.rs and implemented by each language's runtime tracer plugin."
+    statement = "A language tracer plugin emits one versioned JSON file that raison-core parses without invoking any test runner."
+    description = "The file carries the OS that ran the tests, pre-deselection counts, collection-skipped files, ignore and narrowing errors, per-case outcomes, reached in-function targets, observed layers and durations. raison refuses an unsupported schema version and exits 2. Defined in crates/raison-core/src/trace.rs and implemented by each language's runtime tracer plugin."
+}
+
+ael.Interface("registry_format") {
+    title = "Behavior registry file"
+    mechanism = "format"
+    statement = "behaviors.toml maps each behavior ID to a summary, a test, its source targets and one layer."
+    compatibility = "None promised before raison 1.0."
+    description = "Optional keys are cases, platforms, allow-skip, deselected and no-target-reason. decision.function_level_registry_contract holds the binding and ordering rules."
+}
+
+ael.Interface("config_format") {
+    title = "Configuration file"
+    mechanism = "format"
+    statement = "raison.toml names the source and test paths, the registry, the project's CLI commands and the repo-wide [ceilings]."
+    compatibility = "None promised before raison 1.0."
+    description = "Tracer plugins read only source, tests, ignore-tests, cli-commands and clear-caches, and use defaults when the file is absent. There is no test-command key, because raison never runs the tests."
 }
 
 ael.Invariant("user_tree_never_mutated") {
     title = "User source and tests untouched"
     category = "safety"
-    statement = "raison check and trace never write repository files, init and fmt write only raison.toml or behaviors.toml (with init refusing to overwrite existing files without --force), and a language tracer plugin writes only the requested trace output file plus temporary shards cleaned up on exit."
-    description = "Tracing uses runtime instrumentation with no source rewriting or scratch-copy mutation pool."
+    statement = "raison writes only raison.toml and behaviors.toml, and only through init and fmt, and a tracer plugin writes only the requested trace file."
+    description = "check and trace write no repository file, fmt writes only behaviors.toml, and init refuses to overwrite existing files without --force. A tracer removes its temporary shards and child-process shims on exit. Tracing uses runtime instrumentation with no source rewriting or scratch-copy mutation pool."
     scope = [ref.component("core"), ref.component("lang_crates")]
+}
+
+ael.Invariant("in_function_liveness") {
+    title = "Only executed functions count"
+    category = "consistency"
+    statement = "A target counts as reached only when a test's call phase executes code inside one of its functions or methods."
+    description = "Module-level import code, class bodies and fixture setup or teardown never count, so an import alone cannot keep a behavior alive."
+    scope = [ref.component("lang_crates")]
+}
+
+ael.Invariant("observed_layers") {
+    title = "Layers come from observed processes"
+    category = "consistency"
+    statement = "A test is cli when it or a fixture it depends on launches the project CLI, tool when its call phase starts any other subprocess, and unit otherwise."
+    description = "Fixtures count in every scope, static or dynamic. An external tool started during fixture setup does not raise the layer."
+    scope = [ref.component("lang_crates")]
 }
 
 ael.Invariant("deterministic_attribution") {
     title = "Deterministic target and layer attribution"
     category = "consistency"
-    statement = "Target liveness records only in-function/method call-phase execution (never module-level import or load code), and layer classification defines cli as a project CLI launch observed in call or any depended-on fixture or setup across all scopes (attributed deterministically to every dependent test across parallel workers), tool as any other subprocess in call (fixture external-tool setup exempt), and unit as neither."
-    description = "Each language runtime defines its tracing, cache-clearing, fixture attribution, subprocess shim, rerun retention and worker-merging mechanics (for Python, see .ael/languages/python.k and .ael/README.md)."
+    statement = "A test gets the same targets and layer whatever the test order, the selected subset or the parallel worker that runs it."
+    description = "A CLI launch in a shared fixture is attributed to every dependent test, not only to the first one that triggers it. Each language runtime defines its tracing, cache-clearing, fixture attribution, subprocess shim, rerun retention and worker-merging mechanics (for Python, see .ael/languages/python.k and .ael/README.md)."
     scope = [ref.component("lang_crates")]
 }
 
 impl.Bind(ref.invariant("user_tree_never_mutated")) {
     unverified = [impl.Gap {reason = "No test yet compares repository files before and after check, trace, init and fmt."}]
+}
+
+impl.Bind(ref.invariant("in_function_liveness")) {
+    unverified = [impl.Gap {reason = "No tracing test yet shows that imports, class bodies and fixture code leave a target unreached."}]
+}
+
+impl.Bind(ref.invariant("observed_layers")) {
+    unverified = [impl.Gap {reason = "No tracing test yet classifies a unit, a tool and a cli test."}]
 }
 
 impl.Bind(ref.invariant("deterministic_attribution")) {
@@ -42,6 +82,18 @@ impl.Bind(ref.invariant("deterministic_attribution")) {
 
 impl.Bind(ref.requirement("reason_for_each_test")) {
     unverified = [impl.Gap {reason = "No verifier or registry code exists yet."}]
+}
+
+impl.Bind(ref.requirement("bounded_suite")) {
+    unverified = [impl.Gap {reason = "No ceiling check exists yet."}]
+}
+
+impl.Bind(ref.requirement("adopt_existing_suite")) {
+    unverified = [impl.Gap {reason = "No test yet runs raison init and raison check on the same trace."}]
+}
+
+impl.Bind(ref.requirement("pluggable_languages")) {
+    unverified = [impl.Gap {reason = "Python is the only target language, so no second one has tested the seam."}]
 }
 
 impl.Bind(ref.requirement("actionable_report")) {

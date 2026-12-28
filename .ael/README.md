@@ -2,11 +2,12 @@
 
 This specification models raison's Cargo workspace and Python runtime, and `ael check` verifies the code against it.
 
-- `intent.k`: language-agnostic requirements and constraints.
+- `intent.k`: language-agnostic requirements, constraints and the trust assumptions behind them (`fresh_ci_trace`, `reviewed_policy_files`).
 - `system.k`: top-level components, ownership globs and dependency boundaries.
-- `reasoning.k`: language-agnostic architectural decisions and rejected alternatives.
-- `core/core.k`: the `language` and `trace_format` interfaces, safety/consistency invariants (`user_tree_never_mutated`, `deterministic_attribution`) and proof bindings.
-- `languages/python.k`: the first target language (`lang_python`, `python_runtime`), Python 3.12+ monitoring assumption and pytest tracing decision. Additional languages add a sibling file (e.g. `.ael/languages/<lang>.k`) without changing `intent.k`, `core/core.k` or `reasoning.k`.
+- `reasoning.k`: language-agnostic architectural decisions, rejected alternatives and the tradeoff left to human review.
+- `core/core.k`: the `language`, `trace_format`, `registry_format` and `config_format` interfaces, safety/consistency invariants (`user_tree_never_mutated`, `in_function_liveness`, `observed_layers`, `deterministic_attribution`) and proof bindings.
+- `core/commands.k`: the `command_line` interface, one operation for each command (`init`, `fmt`, `trace`, `check`) and the `onboarding` and `trace_and_check` flows.
+- `languages/python.k`: the first target language (`lang_python`, `python_runtime`), the `record_trace` operation, the Python 3.12+ monitoring assumption and the pytest tracing, collection and layer-attribution decisions. Additional languages add a sibling file (e.g. `.ael/languages/<lang>.k`) without changing `intent.k`, `core/core.k` or `reasoning.k`.
 
 ## Known unmodeled obligations & tracing limits
 
@@ -18,6 +19,6 @@ This specification models raison's Cargo workspace and Python runtime, and `ael 
 4. **Standard-library I/O (`component.config`, `component.trace`, `component.registry`, `component.diff`, `component.verifier`, `component.report`):** `std::fs` and `std::process`.
 5. **Runtime logic (`component.python_runtime`):** `behaviors.toml` parsing, formatting, verification or ceiling checks written inside the plugin (only tracing config keys from `raison.toml` are read).
 6. **Python runtime tests:** the spec does not index them, so none of their imports are checked.
-7. **Subprocess & child-tracing blind spots (`invariant.deterministic_attribution`):** `os.system`, `os.posix_spawn`, `os.exec*`, `multiprocessing` children, children launched with `python -I`/`-E`, a different Python version, a pre-existing `sitecustomize.py`, or a `SIGKILL` before `atexit` bypass the `Popen` hook or child shim; plain module-level dict caches without `cache_clear()` are not cleared between tests.
-8. **Base `allow-skip` transition limit (`decision.base_ceilings_only`):** a `base` entry that already carried `allow-skip` and executed on `base`, but that the PR causes to skip unconditionally, still counts as unverified in `base` because `base` code is not executed.
-9. **Trace provenance (`decision.decoupled_trace_file`):** `raison check --trace <file>` validates schema version, recorded test/collection errors and the self-check, but relies on CI workflow ownership (`CODEOWNERS` on `.github/workflows/`) so the trace file is generated fresh during the workflow rather than committed or replaced with a stale file.
+7. **Subprocess & child-tracing blind spots (`invariant.observed_layers`, `invariant.deterministic_attribution`):** `os.system`, `os.posix_spawn`, `os.exec*`, `multiprocessing` children, children launched with `python -I`/`-E`, a different Python version, a pre-existing `sitecustomize.py`, or a `SIGKILL` before `atexit` bypass the `Popen` hook or child shim; plain module-level dict caches without `cache_clear()` are not cleared between tests.
+8. **Base `allow-skip` transition limit (`decision.base_delta_exemptions`):** a `base` entry that already carried `allow-skip` and executed on `base`, but that the PR causes to skip unconditionally, still counts as unverified in `base` because `base` code is not executed.
+9. **Trust assumptions (`assumption.fresh_ci_trace`, `assumption.reviewed_policy_files`):** nothing verifies that CI generated the trace file or that `CODEOWNERS` covers the policy files.

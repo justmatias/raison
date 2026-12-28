@@ -4,8 +4,8 @@ import ael.ref
 
 ael.Component("lang_python") {
     title = "Python language crate"
-    statement = "Supplies .py physical line counting, pytest harness notices (conftest.py and pyproject.toml) and pytest node-ID behavior naming, and houses the pytest runtime plugin."
-    description = "crates/raison-lang-python/"
+    statement = "Implements the language seam for Python and pytest, and houses the pytest runtime plugin."
+    description = "crates/raison-lang-python/; counts physical .py lines, treats __init__.py as an index file, reports harness notices for conftest.py and pyproject.toml, and names behaviors from pytest node IDs."
     parent = ref.component("lang_crates")
     implements = [ref.interface("language")]
     uses = [ref.component("core")]
@@ -13,12 +13,15 @@ ael.Component("lang_python") {
 
 ael.Component("python_runtime") {
     title = "Python runtime plugin"
-    statement = "Runs as a pytest11 plugin (--raison-trace=<file>) inside Python 3.12+ pytest to trace in-function execution, attribute fixture CLI launches, collect pre-deselection tests, enforce ignore/narrowing guards, shim child processes and write one merged versioned trace JSON file."
-    description = "crates/raison-lang-python/runtime/; reads tracing config keys from raison.toml via tomllib and uses sys.monitoring, FixtureRequest.getfixturevalue hooks, Popen hooking, sitecustomize.py and xdist shard merging."
+    statement = "Traces a pytest run on Python 3.12+ from inside the process and writes one merged, versioned trace JSON file."
+    description = "crates/raison-lang-python/runtime/; a pytest11 plugin that reads tracing config keys from raison.toml via tomllib and uses sys.monitoring, FixtureRequest.getfixturevalue hooks, Popen hooking, sitecustomize.py and xdist shard merging."
     parent = ref.component("lang_python")
     runtime = "pytest_plugin"
     implements = [ref.interface("trace_format")]
-    preserves = [ref.invariant("user_tree_never_mutated"), ref.invariant("deterministic_attribution")]
+    preserves = [
+        ref.invariant("user_tree_never_mutated"), ref.invariant("in_function_liveness")
+        ref.invariant("observed_layers"), ref.invariant("deterministic_attribution")
+    ]
     forbids = [
         ael.Forbid(ref.component("python_ast")) {per = [ref.decision("thin_runtime")]}
     ]
@@ -35,6 +38,19 @@ ael.Component("python_ast") {
 
 impl.Bind(ref.component("python_ast")) {packages = ["ast"]}
 
+ael.Operation(ref.component("python_runtime"), "record_trace") {
+    title = "Record a pytest run"
+    statement = "Records a pytest session started with --raison-trace=<file> and writes one complete trace file when it ends."
+    description = "xdist workers write temporary shards. The controller merges them in sorted order, moves the result into place with an atomic rename and removes the shards. Without the flag the plugin does nothing."
+    interface = ref.interface("trace_format")
+    effects = ["io"]
+    errors = {rejected_collection = "An ignore filter outside ignore-tests or a narrowed invocation is recorded in the trace, so raison check exits 2."}
+    preserves = [
+        ref.invariant("user_tree_never_mutated"), ref.invariant("in_function_liveness")
+        ref.invariant("observed_layers"), ref.invariant("deterministic_attribution")
+    ]
+}
+
 ael.Assumption("python_312_monitoring") {
     title = "Python 3.12+ monitoring suffices"
     statement = "Target Python projects run Python 3.12 or newer so sys.monitoring can trace in-function source execution."
@@ -42,14 +58,35 @@ ael.Assumption("python_312_monitoring") {
 }
 
 ael.Decision("runtime_monitoring_tracing") {
-    title = "Trace Python with sys.monitoring and single-pass collection"
-    statement = "The Python pytest11 plugin activates on --raison-trace=<file>, traces in-function execution via Python 3.12+ sys.monitoring (with per-test cache_clear() unless clear-caches=false) and child sitecustomize.py shims injected in pytest_configure (with Popen hooking plus cli-commands basename and python -m fallback), hooks pytest_collection_modifyitems, pytest_deselected and pytest_collectreport in the same run (recording xfail(run=False) as skipped), flags effective ignore options (CLI flags, addopts, PYTEST_ADDOPTS or conftest.py collect_ignore/collect_ignore_glob) outside ignore-tests and narrowed test invocations, tracks active fixture stacks plus FixtureRequest.getfixturevalue dependencies, retains only final attempts on reruns, and merges xdist worker shards with deterministic sorting into one trace JSON file."
-    rationale = "Single-pass collection sees addopts/PYTEST_ADDOPTS filters, in-function tracing avoids import-order noise across xdist workers, fixture-dependency tracking makes setup CLI attribution deterministic, and controller-side merging yields one self-contained trace artifact."
+    title = "Trace Python with sys.monitoring"
+    statement = "The pytest11 plugin traces in-function execution with sys.monitoring and follows child Python processes through a sitecustomize.py shim."
+    description = "The plugin activates on --raison-trace=<file> and injects the shim in pytest_configure. It clears cache_clear() caches for each test unless clear-caches=false, keeps only the final attempt of a rerun, and merges xdist worker shards with deterministic sorting into one trace JSON file."
+    rationale = "In-function tracing avoids import-order noise across xdist workers, and controller-side merging yields one self-contained trace artifact."
     governs = [ref.component("python_runtime")]
-    motivated_by = [ref.invariant("user_tree_never_mutated"), ref.invariant("deterministic_attribution"), ref.constraint("no_silent_bypasses")]
+    motivated_by = [ref.invariant("user_tree_never_mutated"), ref.invariant("in_function_liveness"), ref.invariant("deterministic_attribution")]
     assumes = [ref.assumption("python_312_monitoring")]
     rejected_alternatives = {
         source_rewriting_scratch_pool = "Rewriting source files in scratch copies added complexity for break switching that Option C does not use."
+    }
+}
+
+ael.Decision("single_pass_collection") {
+    title = "Collect tests during the traced run"
+    statement = "The plugin records collected, deselected and collection-skipped tests through hooks in the traced run itself."
+    description = "It hooks pytest_collection_modifyitems, pytest_deselected and pytest_collectreport, and records xfail(run=False) as skipped. It flags narrowed test invocations and effective ignore options (CLI flags, addopts, PYTEST_ADDOPTS or conftest.py collect_ignore/collect_ignore_glob) outside ignore-tests."
+    rationale = "Single-pass collection sees the filters that addopts and PYTEST_ADDOPTS apply to the run being judged."
+    governs = [ref.component("python_runtime")]
+    motivated_by = [ref.constraint("no_silent_bypasses"), ref.constraint("blocking_check")]
+    rejected_alternatives = {
         separate_collect_only_pass = "Running pytest --collect-only -q missed -m/-k and --ignore filters configured in addopts."
     }
+}
+
+ael.Decision("fixture_dependency_layers") {
+    title = "Attribute launches through fixture dependencies"
+    statement = "The plugin attributes a project CLI launch inside a fixture to every test that depends on that fixture."
+    description = "It tracks active fixture stacks plus FixtureRequest.getfixturevalue dependencies. Launches are detected by the Popen hook and the child shim, with a fallback that matches cli-commands against the executable basename or python -m."
+    rationale = "Fixture-dependency tracking makes setup CLI attribution deterministic, whichever test or worker first sets the fixture up."
+    governs = [ref.component("python_runtime")]
+    motivated_by = [ref.invariant("observed_layers"), ref.invariant("deterministic_attribution")]
 }
