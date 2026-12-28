@@ -21,19 +21,13 @@ ael.Constraint("no_llm") {
 ael.Constraint("blocking_check") {
     title = "Block violations and refuse unjudgeable runs"
     category = "policy"
-    statement = "raison check exits 0 when every check passes, 1 on binding, orphan, skip, liveness, layer, ordering or ceiling violations, and 2 with no registry verdicts when any test fails or errors (including strict xpass), flags, TOML or trace JSON are invalid or unsupported, effective runner ignore filters (such as CLI flags, addopts, PYTEST_ADDOPTS or conftest.py collect_ignore/collect_ignore_glob) hide tests outside ignore-tests, the test invocation narrows collection to a subset of tests, or the self-check traces zero source functions on executed tests."
-    scope = [ref.component("core"), ref.component("cli"), ref.component("python_runtime")]
+    statement = "raison check exits 0 when every check passes, 1 on binding, orphan, skip, liveness, layer, ordering or ceiling violations, and 2 with no registry verdicts when any test fails or errors (including strict unexpected passes), flags, TOML or trace JSON are invalid or unsupported, effective test-runner ignore filters hide tests outside ignore-tests, the test invocation narrows collection to a subset of tests, or the self-check traces zero source functions on executed tests."
+    scope = [ref.component("core"), ref.component("cli"), ref.component("lang_crates")]
 }
 
 ael.Constraint("no_silent_bypasses") {
     title = "No silent skip, deselection or layer bypasses"
     category = "policy"
-    statement = "Any full or partial skip (including collection-time skips and xfail(run=False)) without allow-skip or a platforms list excluding the current OS, any deselected case without deselected=true (or deselected=true with zero deselected cases), targets=[] without no-target-reason (or reaching source functions), and any mismatch between declared and observed layer all fail raison check; every entry with zero executed cases counts toward max-unverified-behaviors and reports not-verified, never passed."
-    scope = [ref.component("core"), ref.component("verifier"), ref.component("python_runtime")]
-}
-
-ael.Assumption("python_312_monitoring") {
-    title = "Python 3.12+ monitoring suffices"
-    statement = "Target Python projects run Python 3.12 or newer so sys.monitoring can trace in-function source execution."
-    if_broken = "Python 3.11 or older cannot load sys.monitoring, requiring a sys.settrace fallback in python_runtime."
+    statement = "Any full or partial skip (including collection-time skips and non-executing expected failures) without allow-skip or a platforms list excluding the current OS, any deselected case without deselected=true (or deselected=true with zero deselected cases), targets=[] without no-target-reason (or reaching source functions), and any mismatch between declared and observed layer all fail raison check; every entry with zero executed cases counts toward max-unverified-behaviors and reports not-verified, never passed."
+    scope = [ref.component("core"), ref.component("verifier"), ref.component("lang_crates")]
 }

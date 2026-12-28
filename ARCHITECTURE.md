@@ -11,7 +11,7 @@ mise exec -- ael inspect component.lang_crates       # one component and the rul
 
 For the high-level design and commands, see [docs/spec.md](docs/spec.md). For the MVP build order, see GitHub issues `#27`–`#38`.
 
-The workspace isolates a language-agnostic Rust core (`crates/raison-core/` — config, versioned trace JSON parsing, registry parsing/formatting/scaffolding, Git `merge-base` loading, path normalization, pure verification and reporting), one lightweight language crate per target language (`crates/raison-lang-python/` — `.py` line counting, pytest harness notices and behavior naming), and a thin Python 3.12+ `pytest11` runtime plugin (`crates/raison-lang-python/runtime/` — `sys.monitoring` tracing, fixture attribution, pre-deselection collection, ignore/narrowing guards, child subprocess shims and `xdist` merging into `--raison-trace=<file>`). `raison` never spawns or wraps a test runner.
+The workspace isolates a language-agnostic Rust core (`crates/raison-core/` — config, versioned trace JSON parsing, registry parsing/formatting/scaffolding, Git `merge-base` loading, path normalization, pure verification and reporting) from self-contained target-language crates. Each language supplies a lightweight Rust crate (`interface.language`) and a thin test-runner tracer plugin emitting the versioned trace JSON (`interface.trace_format`); `raison` never spawns or wraps a test runner. Python 3.12+ is the first target language (`crates/raison-lang-python/` and its `pytest11` runtime plugin in `crates/raison-lang-python/runtime/`, specified under [`.ael/python/`](.ael/python/python.k)).
 
 Today the repository holds only the empty `raison-core` crate and the empty Python `raison` package; every other piece arrives with the code that needs it.
 

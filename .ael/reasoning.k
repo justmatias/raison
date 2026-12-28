@@ -9,10 +9,10 @@ ael.Decision("cargo_crate_isolation") {
 }
 
 ael.Decision("thin_runtime") {
-    title = "Keep the runtime plugin thin"
-    statement = "The runtime plugin reads only tracing config keys from raison.toml (or defaults on onboarding), runs test-runner collection, ignore/narrowing guards, lifecycle hooks, in-function tracing, fixture/subprocess shims and worker shard merging, and writes the merged versioned trace JSON file."
+    title = "Keep runtime plugins thin"
+    statement = "A language's runtime plugin reads only tracing config keys from raison.toml (or defaults on onboarding), runs test-runner collection, ignore/narrowing guards, lifecycle hooks, in-function tracing, fixture/subprocess shims and worker shard merging, and writes the merged versioned trace JSON file."
     rationale = "Registry parsing, formatting, scaffolding, verification and ceiling checks then have one owner in Rust."
-    governs = [ref.component("python_runtime")]
+    governs = [ref.component("lang_crates")]
 }
 
 ael.Decision("pure_decision_modules") {
@@ -51,23 +51,10 @@ ael.Decision("function_level_registry_contract") {
 
 ael.Decision("strict_initial_ratchet") {
     title = "Init scaffolds a strict ceiling ratchet"
-    statement = "raison init selects up to 2 high-IDF source targets sorted by (is_init_file, doc_freq, path) (preferring non-__init__ files), disambiguates colliding summaries via class name, file stem then numeric suffix, emits deselected=true or allow-skip (plus no-target-reason when zero source functions ran) for partial/full deselected, skipped or empty-target tests, and sets max-cli-behaviors, max-unverified-behaviors, max-behaviors and max-cases to exact observed counts while leaving max-test-source-ratio opt-in."
+    statement = "raison init selects up to 2 high-IDF source targets sorted by (is_index_file, doc_freq, path) (preferring non-index/barrel files such as non-__init__.py), disambiguates colliding summaries via class name, file stem then numeric suffix, emits deselected=true or allow-skip (plus no-target-reason when zero source functions ran) for partial/full deselected, skipped or empty-target tests, and sets max-cli-behaviors, max-unverified-behaviors, max-behaviors and max-cases to exact observed counts while leaving max-test-source-ratio opt-in."
     rationale = "An immediate raison check on the same trace (or a fresh trace on the same machine) after raison init passes with zero errors, enforces a clear 1-in-1-out ratchet from day one with no magic headroom numbers, and avoids noisy ratio failures on small or shrinking repos."
     governs = [ref.component("registry"), ref.component("config")]
     motivated_by = [ref.constraint("no_silent_bypasses")]
-}
-
-ael.Decision("runtime_monitoring_tracing") {
-    title = "Trace with sys.monitoring and single-pass collection"
-    statement = "The Python pytest11 plugin activates on --raison-trace=<file>, traces in-function execution via Python 3.12+ sys.monitoring and child sitecustomize.py shims injected in pytest_configure, hooks pytest_collection_modifyitems, pytest_deselected and pytest_collectreport in the same run, flags effective ignore options outside ignore-tests and narrowed test invocations, tracks active fixture stacks plus FixtureRequest.getfixturevalue dependencies, and merges xdist worker shards into one deterministic trace JSON file."
-    rationale = "Single-pass collection sees addopts/PYTEST_ADDOPTS filters, in-function tracing avoids import-order noise across xdist workers, fixture-dependency tracking makes setup CLI attribution deterministic, and controller-side merging yields one self-contained trace artifact."
-    governs = [ref.component("python_runtime")]
-    motivated_by = [ref.invariant("user_tree_never_mutated"), ref.invariant("deterministic_attribution"), ref.constraint("no_silent_bypasses")]
-    assumes = [ref.assumption("python_312_monitoring")]
-    rejected_alternatives = {
-        source_rewriting_scratch_pool = "Rewriting source files in scratch copies added complexity for break switching that Option C does not use."
-        separate_collect_only_pass = "Running pytest --collect-only -q missed -m/-k and --ignore filters configured in addopts."
-    }
 }
 
 ael.Decision("base_ceilings_only") {
@@ -83,11 +70,11 @@ ael.Decision("base_ceilings_only") {
 
 ael.Decision("decoupled_trace_file") {
     title = "Decouple test execution via a versioned trace file"
-    statement = "Users run their own test command once with the language tracer plugin (pytest --raison-trace=<file>) and pass the emitted versioned trace JSON file to raison init, trace and check; raison never spawns or wraps a test runner."
-    rationale = "Avoids double CI test runs, works natively inside existing uv/poetry/tox/nox/Docker environments without virtualenv injection, keeps raison-core pure and fast, and lets new languages plug in by emitting the same trace JSON format."
-    governs = [ref.interface("trace_format"), ref.component("trace"), ref.component("python_runtime")]
+    statement = "Users run their own test command once with their language's tracer plugin (e.g. pytest --raison-trace=<file>) and pass the emitted versioned trace JSON file to raison init, trace and check; raison never spawns or wraps a test runner."
+    rationale = "Avoids double CI test runs, works natively inside existing language toolchains and containers without runtime injection, keeps raison-core pure and fast, and lets new languages plug in by emitting the same trace JSON format."
+    governs = [ref.interface("trace_format"), ref.component("trace"), ref.component("lang_crates")]
     rejected_alternatives = {
-        wrapped_test_command = "Invoking test-command from Rust forced double CI runs or replacing existing pytest steps, complicated cross-OS virtualenv/plugin injection, and coupled raison-core to process orchestration."
+        wrapped_test_command = "Invoking test-command from Rust forced double CI runs or replacing existing test steps, complicated cross-OS runtime/plugin injection, and coupled raison-core to process orchestration."
     }
 }
 
