@@ -9,7 +9,7 @@ ael.Requirement("reason_for_each_test") {
 
 ael.Requirement("bounded_suite") {
     title = "A suite that cannot drift"
-    statement = "Repo-wide ceilings cap cli behaviors, unverified behaviors, total behaviors, total cases and, optionally, the test-to-source line ratio."
+    statement = "Repo-wide ceilings cap cli behaviors, unverified behaviors, total behaviors and total cases."
     description = "At a ceiling, an author consolidates tests, removes a stale one or moves a slow cli test down to unit or tool."
 }
 
@@ -20,8 +20,8 @@ ael.Requirement("adopt_existing_suite") {
 
 ael.Requirement("pluggable_languages") {
     title = "Plug in a target language"
-    statement = "A new target language needs one language crate and one test-runner tracer, with no change to core verification."
-    description = "The crate implements interface.language and is registered in the language catalog. The tracer emits interface.trace_format."
+    statement = "A new target language needs a language crate, a tracer for its test runner and a catalog entry, with no change to core or CLI code."
+    description = "The crate implements interface.language. The tracer emits interface.trace_format, and each further test runner needs its own tracer."
 }
 
 ael.Requirement("actionable_report") {
@@ -62,6 +62,6 @@ ael.Assumption("fresh_ci_trace") {
 
 ael.Assumption("reviewed_policy_files") {
     title = "Owners review policy files"
-    statement = "CODEOWNERS requires a human review of changes to behaviors.toml, raison.toml, conftest.py and .github/workflows/."
+    statement = "CODEOWNERS requires a human review of changes to .raison/, conftest.py and .github/workflows/."
     if_broken = "An agent below the ceilings can invent distinct summaries, raise a ceiling in its own pull request or detach the tracer from CI unnoticed."
 }

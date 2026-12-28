@@ -50,7 +50,7 @@ ael.Component("registry") {
 
 ael.Component("repo") {
     title = "Repository access"
-    statement = "Performs all of the core's Git and file access, and writes only raison.toml and behaviors.toml."
+    statement = "Performs all of the core's Git and file access, and writes only raison's own files in .raison/."
     description = "crates/raison-core/src/repo.rs; reads trace files, merge-base config, the base registry and changed paths (including workflow notices), and normalizes repository-relative POSIX paths."
     parent = ref.component("core")
     preserves = [ref.invariant("user_tree_never_mutated")]
@@ -58,7 +58,7 @@ ael.Component("repo") {
 
 ael.Component("lang") {
     title = "Language interface"
-    statement = "Defines the language seam and its shared line-count, index-file, harness-notice and behavior-naming types."
+    statement = "Defines the language seam and its shared index-file, harness-notice, test-ID and behavior-naming types."
     description = "crates/raison-core/src/lang.rs"
     parent = ref.component("core")
 }

@@ -5,7 +5,7 @@ import ael.ref
 ael.Component("lang_python") {
     title = "Python language crate"
     statement = "Implements the language seam for Python and pytest, and houses the pytest runtime plugin."
-    description = "crates/raison-lang-python/; counts physical .py lines, treats __init__.py as an index file, reports harness notices for conftest.py and pyproject.toml, and names behaviors from pytest node IDs."
+    description = "crates/raison-lang-python/; treats __init__.py as an index file, reports harness notices for conftest.py and pyproject.toml, and parses pytest node IDs (file.py::fn or file.py::TestClass::fn) to name behaviors."
     parent = ref.component("lang_crates")
     implements = [ref.interface("language")]
     uses = [ref.component("core")]
@@ -14,7 +14,7 @@ ael.Component("lang_python") {
 ael.Component("python_runtime") {
     title = "Python runtime plugin"
     statement = "Traces a pytest run on Python 3.12+ from inside the process and writes one merged, versioned trace JSON file."
-    description = "crates/raison-lang-python/runtime/; a pytest11 plugin that reads tracing config keys from raison.toml via tomllib and uses sys.monitoring, FixtureRequest.getfixturevalue hooks, Popen hooking, sitecustomize.py and xdist shard merging."
+    description = "crates/raison-lang-python/runtime/; a pytest11 plugin that reads tracing config keys from .raison/raison.toml via tomllib and uses sys.monitoring, FixtureRequest.getfixturevalue hooks, Popen hooking, sitecustomize.py and xdist shard merging."
     parent = ref.component("lang_python")
     runtime = "pytest_plugin"
     implements = [ref.interface("trace_format")]
@@ -60,7 +60,7 @@ ael.Assumption("python_312_monitoring") {
 ael.Decision("runtime_monitoring_tracing") {
     title = "Trace Python with sys.monitoring"
     statement = "The pytest11 plugin traces in-function execution with sys.monitoring and follows child Python processes through a sitecustomize.py shim."
-    description = "The plugin activates on --raison-trace=<file> and injects the shim in pytest_configure. It clears cache_clear() caches for each test unless clear-caches=false, keeps only the final attempt of a rerun, and merges xdist worker shards with deterministic sorting into one trace JSON file."
+    description = "The plugin activates on --raison-trace=<file> and injects the shim in pytest_configure. It clears cache_clear() caches for each test, keeps only the final attempt of a rerun, and merges xdist worker shards with deterministic sorting into one trace JSON file."
     rationale = "In-function tracing avoids import-order noise across xdist workers, and controller-side merging yields one self-contained trace artifact."
     governs = [ref.component("python_runtime")]
     motivated_by = [ref.invariant("user_tree_never_mutated"), ref.invariant("in_function_liveness"), ref.invariant("deterministic_attribution")]
