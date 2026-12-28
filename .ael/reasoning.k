@@ -20,9 +20,12 @@ ael.Decision("thin_runtime") {
 
 ael.Decision("pure_decision_modules") {
     title = "Keep decisions pure"
-    statement = "Config parsing and base-ceiling merging, trace JSON parsing, registry parsing and formatting, registry diffing, verification and report rendering take values and do no I/O."
+    statement = "Path normalization, the language seam types, config parsing and base-ceiling merging, trace JSON parsing, registry parsing and formatting, registry diffing, verification and report rendering take values and do no I/O."
     rationale = "Tests can then verify config, binding, orphan, skip, liveness, layer, ordering and ceiling checks deterministically without Git, Python or the clock."
-    governs = [ref.component("config"), ref.component("trace"), ref.component("registry"), ref.component("diff"), ref.component("verifier"), ref.component("report")]
+    governs = [
+        ref.component("paths"), ref.component("lang"), ref.component("config"), ref.component("trace")
+        ref.component("registry"), ref.component("diff"), ref.component("verifier"), ref.component("report")
+    ]
     motivated_by = [ref.constraint("no_llm")]
 }
 
@@ -84,7 +87,7 @@ ael.Decision("strict_initial_ratchet") {
 ael.Decision("base_ceilings_only") {
     title = "Read only ceilings from merge-base"
     statement = "Under --base-config, raison reads only [ceilings] from the merge-base .raison/raison.toml and every other key from the working tree."
-    description = "The merge-base is merge-base(<ref>, HEAD) for --base <ref>, and --base-config without --base exits 2. When raison.toml is absent on base, raison uses the pull request's ceilings and prints a notice."
+    description = "The merge-base is merge-base(<ref>, HEAD) for --base <ref>, and --base-config without --base exits 2. Only [ceilings] has to be readable on base. When it is not, or raison.toml is absent there, raison uses the pull request's ceilings and prints a notice."
     rationale = "Prevents a PR from exceeding and raising a ceiling at once without deadlocking refactors or first-PR onboarding."
     governs = [ref.component("config"), ref.component("repo"), ref.component("verifier")]
     motivated_by = [ref.requirement("bounded_suite"), ref.constraint("blocking_check"), ref.constraint("no_silent_bypasses")]
@@ -97,7 +100,7 @@ ael.Decision("base_ceilings_only") {
 ael.Decision("base_delta_exemptions") {
     title = "Exempt changes that add no drift"
     statement = "With --base, a change passes a ceiling that base already exceeds when it does not increase the count."
-    description = "The base count for max-unverified-behaviors covers base entries that already declare deselected=true, allow-skip or an excluding platforms list and whose test is still present with zero executed cases."
+    description = "The base count for max-unverified-behaviors covers base entries that already declare deselected=true, allow-skip or an excluding platforms list and whose test is still present with zero executed cases. When behaviors.toml cannot be read on base, raison skips the behavior diff, grants no exemption and prints a notice."
     rationale = "Avoids deadlocking refactors or parallel merges, prevents inflating the base unverified count by adding skips on the PR, and lets pre-push (raison check --trace <file> --base origin/main) pass when main is temporarily over ceiling."
     governs = [ref.component("repo"), ref.component("verifier")]
     motivated_by = [ref.requirement("bounded_suite"), ref.constraint("no_silent_bypasses")]

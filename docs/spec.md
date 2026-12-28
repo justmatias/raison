@@ -49,7 +49,9 @@ source rewriting** — paired with **repo-wide ceilings** in `.raison/raison.tom
 | `raison check --trace <file>` | Verify registry, liveness, layers, ordering, and ceilings (strictly binary pass/fail) | CI (`--base origin/main --base-config`) and pre-push (`--base origin/main`) |
 
 Exit codes: `0` pass, `1` check violations, `2` unjudgeable run (failing tests, bad config or
-trace JSON, forbidden ignore or narrowed test invocation, or failed self-check).
+trace JSON, forbidden ignore or narrowed test invocation, or failed self-check). A `raison.toml` or
+`behaviors.toml` that cannot be read on the merge-base counts as absent, with a notice, so the pull
+request that fixes it can pass.
 
 ## What the files look like
 

@@ -18,6 +18,7 @@ ael.Component("python_runtime") {
     parent = ref.component("lang_python")
     runtime = "pytest_plugin"
     implements = [ref.interface("trace_format")]
+    consumes = [ref.interface("config_format")]
     preserves = [
         ref.invariant("user_tree_never_mutated"), ref.invariant("in_function_liveness")
         ref.invariant("observed_layers"), ref.invariant("deterministic_attribution")
@@ -41,10 +42,13 @@ impl.Bind(ref.component("python_ast")) {packages = ["ast"]}
 ael.Operation(ref.component("python_runtime"), "record_trace") {
     title = "Record a pytest run"
     statement = "Records a pytest session started with --raison-trace=<file> and writes one complete trace file when it ends."
-    description = "xdist workers write temporary shards. The controller merges them in sorted order, moves the result into place with an atomic rename and removes the shards. Without the flag the plugin does nothing."
+    description = "xdist workers write temporary shards. The controller merges them in sorted order, moves the result into place with an atomic rename and removes the shards. At session start the plugin, or the controller under xdist, removes any file already at the trace path, so an aborted run leaves no earlier trace behind. Without the flag the plugin does nothing."
     interface = ref.interface("trace_format")
     effects = ["io"]
-    errors = {rejected_collection = "An ignore filter outside ignore-tests or a narrowed invocation is recorded in the trace, so raison check exits 2."}
+    errors = {
+        rejected_collection = "An ignore filter outside ignore-tests or a narrowed invocation is recorded in the trace, so raison check exits 2."
+        invalid_config = "A raison.toml that exists but is invalid stops the pytest run with an error, and the plugin never falls back to defaults."
+    }
     preserves = [
         ref.invariant("user_tree_never_mutated"), ref.invariant("in_function_liveness")
         ref.invariant("observed_layers"), ref.invariant("deterministic_attribution")
@@ -85,7 +89,7 @@ ael.Decision("single_pass_collection") {
 ael.Decision("fixture_dependency_layers") {
     title = "Attribute launches through fixture dependencies"
     statement = "The plugin attributes a project CLI launch inside a fixture to every test that depends on that fixture."
-    description = "It tracks active fixture stacks plus FixtureRequest.getfixturevalue dependencies. Launches are detected by the Popen hook and the child shim, with a fallback that matches cli-commands against the executable basename or python -m."
+    description = "It tracks active fixture stacks plus FixtureRequest.getfixturevalue dependencies. A launch is detected when the child shim sees a child Python process run a function under source, or when the Popen hook matches cli-commands against the executable basename or python -m."
     rationale = "Fixture-dependency tracking makes setup CLI attribution deterministic, whichever test or worker first sets the fixture up."
     governs = [ref.component("python_runtime")]
     motivated_by = [ref.invariant("observed_layers"), ref.invariant("deterministic_attribution")]
